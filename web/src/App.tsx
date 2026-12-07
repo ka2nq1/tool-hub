@@ -1,0 +1,51 @@
+import type { Session } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Feedback } from "./components/Feedback";
+import { PackBar } from "./components/PackBar";
+import { TopBar } from "./components/TopBar";
+import { fetchMyProfile } from "./lib/data";
+import { useToast } from "./lib/store";
+import { supabase } from "./lib/supabase";
+import type { Profile } from "./lib/types";
+import { Catalog } from "./pages/Catalog";
+import { Login } from "./pages/Login";
+import { PackPage } from "./pages/PackPage";
+import { Publish } from "./pages/Publish";
+import { ToolPage } from "./pages/ToolPage";
+
+export function App() {
+    const [session, setSession] = useState<Session | null | undefined>(undefined);
+    const [me, setMe] = useState<Profile | null>(null);
+    const toast = useToast();
+    // A refused sign-up (not @hitplay.games) comes back in the URL.
+    const [authError] = useState(() => new URLSearchParams(location.search).get("error_description") ?? new URLSearchParams(location.hash.slice(1)).get("error_description"));
+
+    useEffect(() => {
+        supabase.auth.getSession().then(({ data }) => setSession(data.session));
+        const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+        return () => data.subscription.unsubscribe();
+    }, []);
+    useEffect(() => { if (session) fetchMyProfile().then(setMe); else setMe(null); }, [session?.user.id]);
+
+    if (session === undefined) return null;
+    if (!session) return <Login error={authError} />;
+    if (!me) return null;
+
+    return (
+        <BrowserRouter>
+            <TopBar me={me} />
+            <Routes>
+                <Route path="/" element={<Catalog me={me} />} />
+                <Route path="/mine" element={<Catalog me={me} mine />} />
+                <Route path="/t/:id" element={<ToolPage me={me} />} />
+                <Route path="/p/:id" element={<PackPage />} />
+                <Route path="/publish" element={<Publish />} />
+                <Route path="*" element={<div className="page empty">Nothing here.</div>} />
+            </Routes>
+            <PackBar />
+            <Feedback />
+            {toast && <div className="toast">{toast}</div>}
+        </BrowserRouter>
+    );
+}

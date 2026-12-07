@@ -1,0 +1,108 @@
+import { supabase } from "./supabase";
+import type { Profile, Review, Tool, ToolVersion } from "./types";
+import { compareVersions } from "./format";
+
+function must<T>(res: { data: T | null; error: { message: string } | null }): T {
+    if (res.error) throw new Error(res.error.message);
+    return res.data as T;
+}
+
+const TOOL_SELECT = "*, owner:profiles!tools_owner_id_fkey(id,name,avatar_url,email), versions:tool_versions(version,preview,size_kb,demo_url)";
+
+type ToolRow = Tool & { versions: NonNullable<Tool["latest"]>[] };
+const withLatest = (t: ToolRow): Tool => {
+    const latest = t.versions.find((v) => v.version === t.latest_version)
+        ?? [...t.versions].sort((a, b) => compareVersions(b.version, a.version))[0] ?? null;
+    const { versions: _, ...rest } = t;
+    return { ...rest, latest };
+};
+
+/** The whole catalog: a team's worth of tools filters and sorts faster in the browser than in round trips. */
+export async function fetchTools(): Promise<Tool[]> {
+    return must(await supabase.from("tools").select(TOOL_SELECT)).map((t) => withLatest(t as ToolRow));
+}
+
+export async function fetchTool(id: string): Promise<Tool | null> {
+    const row = must(await supabase.from("tools").select(TOOL_SELECT).eq("id", id).maybeSingle());
+    return row ? withLatest(row as ToolRow) : null;
+}
+
+export async function fetchVersions(id: string): Promise<ToolVersion[]> {
+    const rows = must(await supabase.from("tool_versions").select("*").eq("tool_id", id));
+    return (rows as ToolVersion[]).sort((a, b) => compareVersions(b.version, a.version));
+}
+
+export async function fetchMyProfile(): Promise<Profile | null> {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    return must(await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle()) as Profile | null;
+}
+
+export async function fetchMaintainers(id: string) {
+    return must(await supabase.from("tool_maintainers").select("user_id, profile:profiles!tool_maintainers_user_id_fkey(id,name,email,avatar_url)").eq("tool_id", id)) as unknown as
+        { user_id: string; profile: Pick<Profile, "id" | "name" | "email" | "avatar_url"> }[];
+}
+
+export async function addMaintainer(tool: string, email: string) {
+    const profile = must(await supabase.from("profiles").select("id").eq("email", email.trim().toLowerCase()).maybeSingle()) as { id: string } | null;
+    if (!profile) throw new Error(`${email} has not signed in to ToolHub yet`);
+    must(await supabase.from("tool_maintainers").insert({ tool_id: tool, user_id: profile.id }));
+}
+
+export async function removeMaintainer(tool: string, user: string) {
+    must(await supabase.from("tool_maintainers").delete().eq("tool_id", tool).eq("user_id", user));
+}
+
+export async function canPublish(tool: string): Promise<boolean> {
+    return must(await supabase.rpc("can_publish", { tool })) as boolean;
+}
+
+export async function updateTool(id: string, patch: Partial<Pick<Tool, "status" | "verified">>) {
+    must(await supabase.from("tools").update(patch).eq("id", id));
+}
+
+export async function myLikes(): Promise<Set<string>> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const rows = must(await supabase.from("likes").select("tool_id").eq("user_id", user!.id)) as { tool_id: string }[];
+    return new Set(rows.map((r) => r.tool_id));
+}
+
+export async function setLike(tool: string, on: boolean) {
+    if (on) must(await supabase.from("likes").insert({ tool_id: tool }));
+    else {
+        const { data: { user } } = await supabase.auth.getUser();
+        must(await supabase.from("likes").delete().eq("tool_id", tool).eq("user_id", user!.id));
+    }
+}
+
+export async function fetchReviews(tool: string): Promise<Review[]> {
+    return must(await supabase.from("reviews").select("*, user:profiles!reviews_user_id_fkey(name,avatar_url)").eq("tool_id", tool).order("created_at", { ascending: false })) as Review[];
+}
+
+export async function saveReview(tool: string, version: string, rating: number, body: string, existing?: number) {
+    if (existing) must(await supabase.from("reviews").update({ rating, body, version }).eq("id", existing));
+    else must(await supabase.from("reviews").insert({ tool_id: tool, version, rating, body }));
+}
+
+export async function replyToReview(review: number, reply: string) {
+    must(await supabase.rpc("reply_to_review", { review, reply }));
+}
+
+export async function fetchInstalls(tool: string) {
+    return must(await supabase.from("installs").select("project, version, created_at, user:profiles!installs_user_id_fkey(name)").eq("tool_id", tool).order("created_at", { ascending: false }).limit(500)) as unknown as
+        { project: string; version: string; created_at: string; user: { name: string } }[];
+}
+
+export async function createPack(specs: string[]): Promise<string> {
+    const row = must(await supabase.from("packs").insert({ specs }).select("id").single()) as { id: string };
+    return row.id;
+}
+
+export async function fetchPack(id: string): Promise<string[] | null> {
+    const row = must(await supabase.from("packs").select("specs").eq("id", id).maybeSingle()) as { specs: string[] } | null;
+    return row?.specs ?? null;
+}
+
+export async function sendFeedback(kind: string, body: string) {
+    must(await supabase.from("platform_feedback").insert({ kind, body, page: location.pathname }));
+}

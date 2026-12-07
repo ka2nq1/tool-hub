@@ -1,0 +1,13 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ka2nq1/tool-hub/main/schema/toolhub.schema.json",
+    "id": "__ID__",
+    "name": "__NAME__",
+    "version": "0.1.0",
+    "summary": "TODO: one line — what it does and when you need it (shown on the catalog card)",
+    "kind": "runtime",
+    "tags": [],
+    "compat": { "three": ">=0.184" },
+    "next": [
+        "TODO: the two or three lines a person (or Claude) must add to the game to make it work"
+    ]
+}

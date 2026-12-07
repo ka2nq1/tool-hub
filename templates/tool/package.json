@@ -1,0 +1,18 @@
+{
+    "name": "__ID__",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "demo": "vite demo",
+        "demo:build": "vite build demo --base ./",
+        "check": "toolhub check",
+        "pack": "toolhub pack --demo"
+    },
+    "devDependencies": {
+        "lil-gui": "^0.20.0",
+        "three": "^0.184.0",
+        "@types/three": "^0.184.1",
+        "typescript": "~5.9.3",
+        "vite": "^6.4.2"
+    }
+}
