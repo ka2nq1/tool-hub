@@ -44,6 +44,7 @@ export function TopBar({ me, newFeedback, onTour }: { me: Profile | null; newFee
             <Link to="/" className="logo"><img src="/logo.svg" alt="" />ToolHub</Link>
             <nav className="nav">
                 <NavLink to="/" end>{t("Catalog")}</NavLink>
+                <NavLink to="/lab">{t("VFX lab")}</NavLink>
                 <NavLink to="/requests" data-tour="requests">{t("Requests")}</NavLink>
                 <NavLink to="/mine">{t("My tools")}</NavLink>
             </nav>

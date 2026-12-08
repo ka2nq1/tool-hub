@@ -16,6 +16,7 @@
  * files nobody changed.
  */
 
+import { applyPresets, fetchPresets, PRESET_TOOL } from "./presets.mjs";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -237,11 +238,14 @@ async function reportInstalls(project, entries) {
     try { await rest("installs", { method: "POST", body: rows }); } catch { /* offline or not signed in: installing still worked */ }
 }
 
-export async function cmdAdd(project, specs, { settings = [] } = {}) {
-    if (!specs.length) throw new Error("usage: toolhub add <id[@version][=module,…]>…");
+export async function cmdAdd(project, specs, { settings = [], presets: presetIds = [] } = {}) {
+    const presets = await fetchPresets(presetIds);
+    specs = [...specs, ...presets.map((p) => `${PRESET_TOOL}=effect/${p.effect}`)];
+    if (!specs.length) throw new Error("usage: toolhub add <id[@version][=module,…]>… [--preset <n>]");
     const entries = await plan(project, specs);
-    const report = { tools: [], copied: [], scaffolded: [], skipped: [] };
+    const report = { tools: [], copied: [], scaffolded: [], skipped: [], presets: [] };
     apply(project, entries, report, { settings });
+    applyPresets(project, presets, report);
     project.save();
     await reportInstalls(project, entries);
     print(report, project.dryRun);

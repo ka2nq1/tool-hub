@@ -212,5 +212,36 @@ export async function deleteTool(id: string) {
     }
     const rows = must(await supabase.from("tools").delete().eq("id", id).select("id"));
     if (!rows.length) throw new Error(t("Only the owner or an admin can delete a tool"));
+    // Takes its demos off GitHub Pages now; if this fails, the scheduled run does it later.
+    supabase.functions.invoke("deploy-demos").catch(() => {});
 }
 
+
+// ─── Online VFX lab ─────────────────────────────────────────────────────────────
+
+export interface VfxPreset {
+    id: number; effect: string; name: string; config: Record<string, unknown>; public: boolean; version: string | null;
+    author_id: string; created_at: string; updated_at: string;
+    author: { name: string | null; avatar_url: string | null } | null;
+}
+
+export async function fetchPresets(effect: string): Promise<VfxPreset[]> {
+    return must(await supabase.from("vfx_presets").select("*, author:profiles!vfx_presets_author_id_fkey(name,avatar_url)").eq("effect", effect).order("updated_at", { ascending: false })) as VfxPreset[];
+}
+
+export async function fetchPreset(id: number): Promise<VfxPreset | null> {
+    return must(await supabase.from("vfx_presets").select("*, author:profiles!vfx_presets_author_id_fkey(name,avatar_url)").eq("id", id).maybeSingle()) as VfxPreset | null;
+}
+
+/** Saves over the author's preset with the same effect and name. */
+export async function savePreset(p: { effect: string; name: string; config: unknown; public: boolean; version: string | null }): Promise<number> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const row = must(await supabase.from("vfx_presets")
+        .upsert({ ...p, author_id: user!.id, updated_at: new Date().toISOString() }, { onConflict: "effect,name,author_id" })
+        .select("id").single()) as { id: number };
+    return row.id;
+}
+
+export async function deletePreset(id: number) {
+    must(await supabase.from("vfx_presets").delete().eq("id", id));
+}

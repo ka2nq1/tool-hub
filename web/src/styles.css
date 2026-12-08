@@ -188,7 +188,26 @@ h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
 .tool-head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
 .demo { position: relative; aspect-ratio: 16 / 10; overflow: hidden; }
-.demo-open { position: absolute; right: 14px; bottom: 14px; z-index: 2; box-shadow: 0 6px 20px var(--shadow); }
+.demo-open { position: absolute; right: 14px; bottom: 14px; z-index: 2; gap: 8px; }
+.demo-open .btn { box-shadow: 0 6px 20px var(--shadow); }
+
+/* Online VFX lab */
+.lab-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; height: calc(100dvh - 72px); min-height: 560px; box-sizing: border-box; }
+.lab-frame { overflow: hidden; min-width: 0; }
+.lab-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.lab-side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-width: 0; }
+.lab-box { display: flex; flex-direction: column; gap: 8px; padding: 14px; min-width: 0; }
+.lab-presets { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
+.lab-preset { display: flex; align-items: center; gap: 2px; border-radius: 8px; border: 1px solid transparent; }
+.lab-preset:hover { background: var(--bg); }
+.lab-preset.active { border-color: var(--accent); background: var(--bg); }
+.lab-preset-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.lab-preset-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.lab-preset-main .avatar { width: 16px; height: 16px; font-size: 9px; }
+@media (max-width: 900px) {
+    .lab-page { grid-template-columns: 1fr; height: auto; }
+    .lab-frame { height: 70vh; }
+}
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block; }
 .install { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .cmd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);

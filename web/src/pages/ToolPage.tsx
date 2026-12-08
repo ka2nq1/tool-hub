@@ -119,7 +119,10 @@ function Demo({ tool, version }: { tool: Tool; version?: ToolVersion }) {
             {cover ? <img src={previewUrl(tool.id, version!.version, cover)} alt="" /> : <div className="placeholder">{loop ? t("hover to play") : t("no preview yet")}</div>}
             {loop && <video {...preview.videoProps} src={previewUrl(tool.id, version!.version, loop)} />}
             {version?.demo_url && (
-                <a className="btn btn-primary demo-open" href={version.demo_url} target="_blank" rel="noreferrer" data-tip={t("The live demo, in its own window")}>▶ {t("Open demo")}</a>
+                <div className="demo-open row">
+                    {tool.id === "vfx-lab" && <Link className="btn" to="/lab" data-tip={t("Tune effects here, save presets, install an effect with its preset")}>{t("Online lab")}</Link>}
+                    <a className="btn btn-primary" href={version.demo_url} target="_blank" rel="noreferrer" data-tip={t("The live demo, in its own window")}>▶ {t("Open demo")}</a>
+                </div>
             )}
         </div>
     );

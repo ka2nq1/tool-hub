@@ -122,6 +122,18 @@ export async function rpc(fn, args) {
     return rest(`rpc/${fn}`, { method: "POST", body: args });
 }
 
+/** Calls a Supabase Edge Function with the user's session; returns its text. */
+export async function invoke(fn, body = {}) {
+    const res = await fetch(`${hubConfig().url}/functions/v1/${fn}`, {
+        method: "POST",
+        headers: await headers({ "Content-Type": "application/json" }),
+        body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${fn}: ${res.status} ${text.slice(0, 300)}`);
+    return text;
+}
+
 const objectPath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
 /** Write-once upload; an object that is already there (a retried publish) counts as done. */

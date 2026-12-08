@@ -10,7 +10,7 @@
 
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { hubConfig, isRemote, pool, rest, rpc, session, upload } from "./hub.mjs";
+import { hubConfig, invoke, isRemote, pool, rest, rpc, session, upload } from "./hub.mjs";
 import { pack } from "./pack.mjs";
 import { cacheRoot, FROM_HUB, packagePaths, versionsOf } from "./registry.mjs";
 import { compareVersions, posix, readJson, walk } from "./util.mjs";
@@ -52,14 +52,15 @@ export async function publish(dir, { demo = true } = {}) {
         await upload("previews", `${id}/${version}/${name}`, readFileSync(join(dest, "preview", name)), typeOf(name));
     }
 
-    // The built demo goes to the private `demos` bucket; the demos workflow copies it to GitHub Pages.
+    // The built demo goes to the private `demos` bucket; the demos workflow copies it to GitHub Pages
+    // (started right after the version is recorded, below).
     let demoUrl = null;
     const demoDir = join(dest, "demo");
     if (existsSync(demoDir)) {
         const files = walk(demoDir).map((f) => posix(relative(demoDir, f)));
         await pool(files, 6, (p) => upload("demos", `${id}/${version}/${p}`, readFileSync(join(demoDir, p)), typeOf(p)));
         demoUrl = `${hubConfig().demos}/${id}/${version}/index.html`;
-        console.log(`demo: ${files.length} files → ${demoUrl} (live within ~20 minutes)`);
+        console.log(`demo: ${files.length} files → ${demoUrl}`);
     }
 
     // Size a playable pays: shipped files (src/) of the always-installed part and the default modules.
@@ -96,6 +97,14 @@ export async function publish(dir, { demo = true } = {}) {
             ...(newest ? { latest_version: version, description: m.description ?? null, i18n: cardI18n(m) } : {}),
         },
     });
+    if (demoUrl) {
+        try {
+            await invoke("deploy-demos");
+            console.log("demo: deploy to GitHub Pages started (live in ~2 minutes)");
+        } catch (e) {
+            console.warn(`demo: could not start the deploy (${e.message}) — it goes live with the next scheduled run, or run Actions → Demos by hand`);
+        }
+    }
     writeFileSync(join(dest, FROM_HUB), new Date().toISOString());
     console.log(`published ${id}@${version} (${sizeKb} KB shipped by default)`);
 }

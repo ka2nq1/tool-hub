@@ -19,6 +19,7 @@ import { Requests } from "./pages/Requests";
 import { Login } from "./pages/Login";
 import { PackPage } from "./pages/PackPage";
 import { Publish } from "./pages/Publish";
+import { VfxLab } from "./pages/VfxLab";
 import { ToolPage } from "./pages/ToolPage";
 
 export function App() {
@@ -59,6 +60,7 @@ export function App() {
                 <Route path="/mine" element={<Catalog me={me} mine />} />
                 <Route path="/t/:id" element={<ToolPage me={me} />} />
                 <Route path="/p/:id" element={<PackPage />} />
+                <Route path="/lab" element={<VfxLab me={me} />} />
                 <Route path="/publish" element={<Publish />} />
                 <Route path="/requests" element={<Requests />} />
                 <Route path="/requests/:id" element={<RequestPage me={me} />} />

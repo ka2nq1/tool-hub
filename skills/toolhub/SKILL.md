@@ -20,6 +20,7 @@ The CLI is `toolhub` (`node ~/projects/tool-hub/cli/toolhub.mjs` if it is not li
 - Pick modules deliberately: only the effects asked for (`vfx-lab=firepit,sky`); the lab
   (`=lab,…`) only if they want to tune inside the project; `kit-editor=adapter/<id>` only if the
   playable has the kit editor or wants it. A spec copied from the hub's page is already chosen: use it as is.
+- A VFX preset from the online lab (`/lab?…&preset=<n>`, or "preset #n"): `toolhub add vfx-lab=effect/<id> --preset <n>` — the preset's values go into the effect's JSON, marked divergent.
 - Then `toolhub add <spec>…`. Report *skipped* files: they exist with other content, so never
   overwrite them; ask.
 
