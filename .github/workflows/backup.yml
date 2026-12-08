@@ -1,0 +1,38 @@
+# Daily encrypted backup of the ToolHub database (the free Supabase plan keeps none), which also
+# keeps the project from pausing. The repo is public, so the dump is encrypted before it is stored.
+#
+# Repo secrets (Settings → Secrets and variables → Actions): SUPABASE_URL, SUPABASE_SECRET_KEY,
+# BACKUP_PASSPHRASE. Restore: download the artifact, then
+#   openssl enc -d -aes-256-cbc -pbkdf2 -in backup.json.gz.enc -out backup.json.gz -pass pass:<passphrase>
+name: Backup
+
+on:
+    schedule:
+        - cron: "17 3 * * *"
+    workflow_dispatch: {}
+
+jobs:
+    backup:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - name: Export
+              run: node scripts/backup.mjs backup.json
+              env:
+                  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+                  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+            - name: Encrypt
+              run: |
+                  gzip -9 backup.json
+                  openssl enc -aes-256-cbc -pbkdf2 -salt -in backup.json.gz -out backup.json.gz.enc -pass env:BACKUP_PASSPHRASE
+                  rm backup.json.gz
+              env:
+                  BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: toolhub-backup-${{ github.run_number }}
+                  path: backup.json.gz.enc
+                  retention-days: 90

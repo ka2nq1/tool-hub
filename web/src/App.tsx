@@ -4,10 +4,11 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Feedback } from "./components/Feedback";
 import { PackBar } from "./components/PackBar";
 import { TopBar } from "./components/TopBar";
-import { fetchMyProfile } from "./lib/data";
+import { countNewFeedback, fetchMyProfile } from "./lib/data";
 import { useToast } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import type { Profile } from "./lib/types";
+import { AdminFeedback } from "./pages/AdminFeedback";
 import { Catalog } from "./pages/Catalog";
 import { Login } from "./pages/Login";
 import { PackPage } from "./pages/PackPage";
@@ -17,6 +18,8 @@ import { ToolPage } from "./pages/ToolPage";
 export function App() {
     const [session, setSession] = useState<Session | null | undefined>(undefined);
     const [me, setMe] = useState<Profile | null>(null);
+    const [newFeedback, setNewFeedback] = useState(0);
+    const refreshFeedback = () => countNewFeedback().then(setNewFeedback).catch(() => {});
     const toast = useToast();
     // A refused sign-up (not @hitplay.games) comes back in the URL.
     const [authError] = useState(() => new URLSearchParams(location.search).get("error_description") ?? new URLSearchParams(location.hash.slice(1)).get("error_description"));
@@ -27,6 +30,7 @@ export function App() {
         return () => data.subscription.unsubscribe();
     }, []);
     useEffect(() => { if (session) fetchMyProfile().then(setMe); else setMe(null); }, [session?.user.id]);
+    useEffect(() => { if (me?.role === "admin") refreshFeedback(); }, [me?.id]);
 
     if (session === undefined) return null;
     if (!session) return <Login error={authError} />;
@@ -34,13 +38,14 @@ export function App() {
 
     return (
         <BrowserRouter>
-            <TopBar me={me} />
+            <TopBar me={me} newFeedback={newFeedback} />
             <Routes>
                 <Route path="/" element={<Catalog me={me} />} />
                 <Route path="/mine" element={<Catalog me={me} mine />} />
                 <Route path="/t/:id" element={<ToolPage me={me} />} />
                 <Route path="/p/:id" element={<PackPage />} />
                 <Route path="/publish" element={<Publish />} />
+                <Route path="/admin/feedback" element={<AdminFeedback me={me} onSeen={refreshFeedback} />} />
                 <Route path="*" element={<div className="page empty">Nothing here.</div>} />
             </Routes>
             <PackBar />

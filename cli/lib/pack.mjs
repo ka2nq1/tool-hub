@@ -26,13 +26,13 @@ export function check(dir) {
     return { source, ...expand(source) };
 }
 
-export function pack(dir, { demo = false, force = false, root = registryRoot() } = {}) {
+export function pack(dir, { demo = false, force = false, into = registryRoot() } = {}) {
     const { source, errors, warnings, files, scaffold } = check(dir);
     const { root, manifest: m } = source;
     for (const w of warnings) console.log(`warning: ${w}`);
     if (errors.length) throw new Error(`the manifest has errors:\n  ${errors.join("\n  ")}`);
 
-    const dest = join(root, m.id, m.version);
+    const dest = join(into, m.id, m.version);
     if (existsSync(dest)) {
         if (!force) throw new Error(`${m.id}@${m.version} is already packed — bump "version" (a packed version never changes), or --force while testing`);
         rmSync(dest, { recursive: true });

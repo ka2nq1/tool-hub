@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import type { Profile } from "../lib/types";
 import { Avatar, Icon } from "./ui";
 
-export function TopBar({ me }: { me: Profile | null }) {
+export function TopBar({ me, newFeedback }: { me: Profile | null; newFeedback: number }) {
     const [params] = useSearchParams();
     const [q, setQ] = useState(params.get("q") ?? "");
     const [help, setHelp] = useState(false);
@@ -57,10 +57,12 @@ export function TopBar({ me }: { me: Profile | null }) {
             <Link to="/publish" className="btn btn-primary">{Icon.plus} Publish tool</Link>
             <div style={{ position: "relative" }}>
                 <button className="btn btn-ghost btn-icon" onClick={() => setMenu(!menu)}><Avatar name={me?.name} url={me?.avatar_url} /></button>
+                {newFeedback > 0 && <span className="dot" style={{ position: "absolute", right: 2, top: 2, background: "var(--accent)", pointerEvents: "none" }} />}
                 {menu && (
                     <div className="card menu" onMouseLeave={() => setMenu(false)}>
                         <div style={{ padding: "8px 10px" }}><div>{me?.name}</div><div className="caption">{me?.email}{me?.role === "admin" ? " · admin" : ""}</div></div>
                         <Link to="/mine" onClick={() => setMenu(false)}>My tools</Link>
+                        {me?.role === "admin" && <Link to="/admin/feedback" onClick={() => setMenu(false)}>Feedback{newFeedback ? ` · ${newFeedback} new` : ""}</Link>}
                         <button onClick={() => supabase.auth.signOut()}>Sign out</button>
                     </div>
                 )}

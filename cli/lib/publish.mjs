@@ -31,7 +31,7 @@ export async function publish(dir) {
     }
     if ((await versionsOf(id)).includes(version)) throw new Error(`${id}@${version} is already published — bump "version"`);
 
-    const dest = pack(dir, { force: true, root: cacheRoot() });
+    const dest = pack(dir, { force: true, into: cacheRoot() });
     const m = readJson(join(dest, "toolhub.json"));
     if (!tool) {
         await rest("tools", { method: "POST", body: { id, name: m.name, summary: m.summary, kind: m.kind, tags: m.tags ?? [] }, prefer: "return=minimal" });

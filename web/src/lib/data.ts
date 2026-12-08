@@ -106,3 +106,21 @@ export async function fetchPack(id: string): Promise<string[] | null> {
 export async function sendFeedback(kind: string, body: string) {
     must(await supabase.from("platform_feedback").insert({ kind, body, page: location.pathname }));
 }
+
+export interface FeedbackRow {
+    id: number; kind: "bug" | "idea" | "other"; body: string; page: string | null; status: "new" | "seen" | "done"; created_at: string;
+    user: { name: string | null; email: string; avatar_url: string | null } | null;
+}
+
+export async function fetchFeedback(): Promise<FeedbackRow[]> {
+    return must(await supabase.from("platform_feedback").select("*, user:profiles!platform_feedback_user_id_fkey(name,email,avatar_url)").order("created_at", { ascending: false })) as FeedbackRow[];
+}
+
+export async function countNewFeedback(): Promise<number> {
+    const { count } = await supabase.from("platform_feedback").select("id", { count: "exact", head: true }).eq("status", "new");
+    return count ?? 0;
+}
+
+export async function setFeedbackStatus(id: number, status: FeedbackRow["status"]) {
+    must(await supabase.from("platform_feedback").update({ status }).eq("id", id));
+}
