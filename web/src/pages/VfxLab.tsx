@@ -3,6 +3,8 @@
  * Tune an effect with the lab's own panel, save the values as a preset (yours, shared with the
  * team unless private), and install the effect alone — `toolhub add vfx-lab=effect/<id> --preset <n>`
  * writes the preset's values into the effect's JSON in the playable. Protocol: vfx-lab/src/lab/hub.ts.
+ * Framed with `hub=1&lang&theme`, the lab docks its panel beside the view in ToolHub's look and
+ * language; a later theme or language change is posted to it (`ui`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -16,6 +18,8 @@ import type { Manifest, Profile } from "../lib/types";
 import { Avatar, Icon } from "../components/ui";
 
 const TOOL = "vfx-lab";
+const html = document.documentElement;
+const uiNow = () => ({ lang: html.lang || "en", theme: html.dataset.theme === "light" ? "light" : "dark" });
 interface LabEffect { id: string; label: string; hint: string; group: string }
 type Msg = { source: "vfx-lab"; type: "ready"; effects: LabEffect[]; effect: string }
     | { source: "vfx-lab"; type: "effect"; effect: string }
@@ -49,12 +53,23 @@ export function VfxLab({ me }: { me: Profile }) {
         if (!demo) return null;
         const url = new URL(demo);
         if (initial.current.effect) url.searchParams.set("effect", initial.current.effect);
+        const ui = uiNow();
+        url.searchParams.set("hub", "1");
+        url.searchParams.set("lang", ui.lang);
+        url.searchParams.set("theme", ui.theme);
         return url.toString();
     }, [demo]);
 
     const post = useCallback((msg: Record<string, unknown>) => {
         if (origin) frame.current?.contentWindow?.postMessage({ source: "toolhub", ...msg }, origin);
     }, [origin]);
+
+    // The page's theme and language live on <html> (lib/theme, lib/i18n): follow them there.
+    useEffect(() => {
+        const observer = new MutationObserver(() => post({ type: "ui", ...uiNow() }));
+        observer.observe(html, { attributes: true, attributeFilter: ["lang", "data-theme"] });
+        return () => observer.disconnect();
+    }, [post]);
 
     const getConfig = useCallback((thumb = false) => new Promise<Snapshot>((resolve, reject) => {
         const request = nextRequest.current++;
