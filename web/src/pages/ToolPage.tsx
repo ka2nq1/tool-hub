@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadZip } from "../components/PackBar";
-import { Avatar, Icon, KindChip, Markdown, SizeChip, Stars, StatusBadge } from "../components/ui";
+import { Avatar, Icon, KindChip, Markdown, SizeChip, Stars, StatusBadge, usePreviewVideo } from "../components/ui";
 import { addMaintainer, canPublish, fetchInstalls, fetchMaintainers, fetchTool, fetchVersions, myLikes, removeMaintainer, setLike, updateTool } from "../lib/data";
 import { ago } from "../lib/format";
 import { specFor } from "../lib/plan";
@@ -84,15 +84,14 @@ export function ToolPage({ me }: { me: Profile }) {
 
 /** The same preview as the catalog card (cover, loop on hover); the live demo opens in its own window. */
 function Demo({ tool, version }: { tool: Tool; version?: ToolVersion }) {
-    const video = useRef<HTMLVideoElement>(null);
+    const preview = usePreviewVideo();
     const cover = version?.preview.find((p) => p.startsWith("cover."));
     const loop = version?.preview.find((p) => p.startsWith("loop."));
     return (
         <div className="card demo preview"
-            onMouseEnter={() => video.current?.play().catch(() => {})}
-            onMouseLeave={() => { if (video.current) { video.current.pause(); video.current.currentTime = 0; } }}>
-            {cover ? <img src={previewUrl(tool.id, version!.version, cover)} alt="" /> : !loop && <div className="placeholder">no preview yet</div>}
-            {loop && <video ref={video} src={previewUrl(tool.id, version!.version, loop)} muted loop playsInline preload="metadata" />}
+            onMouseEnter={preview.start} onMouseLeave={preview.stop}>
+            {cover ? <img src={previewUrl(tool.id, version!.version, cover)} alt="" /> : <div className="placeholder">{loop ? "hover to play" : "no preview yet"}</div>}
+            {loop && <video {...preview.videoProps} src={previewUrl(tool.id, version!.version, loop)} />}
             {version?.demo_url && (
                 <a className="btn btn-primary demo-open" href={version.demo_url} target="_blank" rel="noreferrer" data-tip="The live demo, in its own window">▶ Open demo</a>
             )}

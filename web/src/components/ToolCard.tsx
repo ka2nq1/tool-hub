@@ -1,26 +1,24 @@
-import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { ago } from "../lib/format";
 import { togglePick, usePack } from "../lib/store";
 import { previewUrl } from "../lib/supabase";
 import type { Tool } from "../lib/types";
-import { Avatar, Icon, KindChip, SizeChip, StatusBadge } from "./ui";
+import { Avatar, Icon, KindChip, SizeChip, StatusBadge, usePreviewVideo } from "./ui";
 
 export function ToolCard({ tool, liked, tour }: { tool: Tool; liked: boolean; tour?: boolean }) {
     const pack = usePack();
     const picked = !!pack[tool.id];
-    const video = useRef<HTMLVideoElement>(null);
+    const preview = usePreviewVideo();
     const v = tool.latest;
     const cover = v?.preview.find((p) => p.startsWith("cover."));
     const loop = v?.preview.find((p) => p.startsWith("loop."));
 
     return (
         <Link to={`/t/${tool.id}`} className={`card tool-card${picked ? " selected" : ""}`} data-tour={tour ? "card" : undefined}
-            onMouseEnter={() => video.current?.play().catch(() => {})}
-            onMouseLeave={() => { if (video.current) { video.current.pause(); video.current.currentTime = 0; } }}>
+            onMouseEnter={preview.start} onMouseLeave={preview.stop}>
             <div className="preview">
                 {cover ? <img src={previewUrl(tool.id, v!.version, cover)} alt="" loading="lazy" /> : <div className="placeholder">{tool.id}</div>}
-                {loop && <video ref={video} src={previewUrl(tool.id, v!.version, loop)} muted loop playsInline preload="none" />}
+                {loop && <video {...preview.videoProps} src={previewUrl(tool.id, v!.version, loop)} />}
                 <StatusBadge status={tool.status} verified={tool.verified} />
                 <button className={`pick${picked ? " on" : ""}`} data-tour={tour ? "pick" : undefined} data-tip={picked ? "Remove from the set" : "Add to a set — get several tools with one command or one ZIP"}
                     onClick={(e) => { e.preventDefault(); togglePick(tool.id); }}>{picked ? Icon.check : Icon.plus}</button>

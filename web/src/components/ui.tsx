@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { initials, KIND_LABEL, KIND_TIP } from "../lib/format";
 import type { Status } from "../lib/types";
 
@@ -52,4 +52,35 @@ export function Modal({ children, onClose }: { children: ReactNode; onClose: () 
             <div className="card modal">{children}</div>
         </div>
     );
+}
+
+/**
+ * Cover + loop video for previews. The video is shown only while it plays: paused at 0 it would
+ * cover the picture with its first frame, which in a recorded demo is the page still loading (black).
+ * For the same reason playback skips the first second of a recording longer than 3 s.
+ */
+export function usePreviewVideo() {
+    const ref = useRef<HTMLVideoElement>(null);
+    const [playing, setPlaying] = useState(false);
+    return {
+        playing,
+        start: () => ref.current?.play().catch(() => {}),
+        stop: () => {
+            setPlaying(false);
+            if (ref.current) { ref.current.pause(); ref.current.currentTime = 0; }
+        },
+        videoProps: {
+            ref,
+            muted: true,
+            loop: true,
+            playsInline: true,
+            preload: "none" as const,
+            style: { opacity: playing ? 1 : 0, transition: "opacity .2s" },
+            onPlaying: () => setPlaying(true),
+            onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+                const v = e.currentTarget;
+                if (v.duration > 3 && v.currentTime < 1) v.currentTime = 1;
+            },
+        },
+    };
 }
