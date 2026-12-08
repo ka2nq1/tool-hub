@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadZip } from "../components/PackBar";
 import { Avatar, Icon, KindChip, Markdown, SizeChip, Stars, StatusBadge } from "../components/ui";
@@ -43,27 +43,23 @@ export function ToolPage({ me }: { me: Profile }) {
     return (
         <div className="page">
             <div className="crumbs"><Link to="/">Catalog</Link><span>/</span><span style={{ color: "var(--text)" }}>{tool.name}</span></div>
+            <div className="tool-head">
+                <div className="row" style={{ flexWrap: "wrap" }}><h1>{tool.name}</h1><StatusBadge status={tool.status} verified={tool.verified} /></div>
+                <div className="muted" style={{ fontSize: 15, lineHeight: "22px", maxWidth: 900 }}>{tool.summary}</div>
+                <div className="row" style={{ gap: 14, flexWrap: "wrap" }}>
+                    <KindChip kind={tool.kind} />
+                    {tool.tags.map((t) => <Link key={t} to={`/?q=${encodeURIComponent(t)}`} className="chip">{t}</Link>)}
+                    <SizeChip kb={current?.size_kb} />
+                    <span className="row" style={{ gap: 6 }}><Stars value={Number(tool.rating_avg ?? 0)} /> <b>{tool.rating_avg ? Number(tool.rating_avg).toFixed(1) : "—"}</b> <span className="muted">({tool.reviews_count})</span></span>
+                    <button className={`btn btn-sm${liked ? " btn-primary" : ""}`} onClick={like} data-tip={liked ? "You like it" : "Like — tells others it is worth a look"}>{Icon.thumb} {tool.likes_count}</button>
+                    <span className="muted" data-tip="Installs and updates reported by the CLI">↓ {tool.downloads_count}</span>
+                    <span className="muted">Updated {ago(tool.updated_at)}</span>
+                    <span className="row caption"><Avatar name={tool.owner?.name} url={tool.owner?.avatar_url} /> by {tool.owner?.name}</span>
+                </div>
+                {(editor || me.role === "admin") && <OwnerControls tool={tool} me={me} onChange={reload} />}
+            </div>
             <div className="hero">
                 <Demo tool={tool} version={current} />
-                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    <div className="row" style={{ flexWrap: "wrap" }}><h1>{tool.name}</h1><StatusBadge status={tool.status} verified={tool.verified} /></div>
-                    <div className="muted" style={{ fontSize: 15, lineHeight: "22px" }}>{tool.summary}</div>
-                    <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                        <KindChip kind={tool.kind} />
-                        {tool.tags.map((t) => <Link key={t} to={`/?q=${encodeURIComponent(t)}`} className="chip">{t}</Link>)}
-                        <SizeChip kb={current?.size_kb} />
-                    </div>
-                    <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-                        <span className="row" style={{ gap: 6 }}><Stars value={Number(tool.rating_avg ?? 0)} /> <b>{tool.rating_avg ? Number(tool.rating_avg).toFixed(1) : "—"}</b> <span className="muted">({tool.reviews_count})</span></span>
-                        <button className={`btn btn-sm${liked ? " btn-primary" : ""}`} onClick={like} data-tip={liked ? "You like it" : "Like — tells others it is worth a look"}>{Icon.thumb} {tool.likes_count}</button>
-                        <span className="muted" data-tip="Installs and updates reported by the CLI">↓ {tool.downloads_count}</span>
-                        <span className="muted">Updated {ago(tool.updated_at)}</span>
-                    </div>
-                    <div className="row caption">
-                        <Avatar name={tool.owner?.name} url={tool.owner?.avatar_url} /> <span>by {tool.owner?.name}</span>
-                    </div>
-                    {(editor || me.role === "admin") && <OwnerControls tool={tool} me={me} onChange={reload} />}
-                </div>
                 <Install tool={tool} versions={versions} version={version} setVersion={setVersion} current={current} />
             </div>
 
@@ -86,23 +82,20 @@ export function ToolPage({ me }: { me: Profile }) {
     );
 }
 
+/** The same preview as the catalog card (cover, loop on hover); the live demo opens in its own window. */
 function Demo({ tool, version }: { tool: Tool; version?: ToolVersion }) {
+    const video = useRef<HTMLVideoElement>(null);
     const cover = version?.preview.find((p) => p.startsWith("cover."));
     const loop = version?.preview.find((p) => p.startsWith("loop."));
-    if (version?.demo_url) {
-        return (
-            <div className="card demo">
-                <span className="badge badge-deprecated live"><span className="dot" /> Live demo</span>
-                {/* Another origin (GitHub Pages): allow-same-origin gives the demo its own origin, never the catalog's. */}
-                <iframe src={version.demo_url} sandbox="allow-scripts allow-same-origin allow-pointer-lock" allow="fullscreen" title={`${tool.name} demo`} />
-            </div>
-        );
-    }
     return (
-        <div className="card demo preview" style={{ aspectRatio: "16 / 10" }}>
-            {loop ? <video src={previewUrl(tool.id, version!.version, loop)} autoPlay muted loop playsInline />
-                : cover ? <img src={previewUrl(tool.id, version!.version, cover)} alt="" />
-                    : <div className="placeholder">no demo or preview yet</div>}
+        <div className="card demo preview"
+            onMouseEnter={() => video.current?.play().catch(() => {})}
+            onMouseLeave={() => { if (video.current) { video.current.pause(); video.current.currentTime = 0; } }}>
+            {cover ? <img src={previewUrl(tool.id, version!.version, cover)} alt="" /> : !loop && <div className="placeholder">no preview yet</div>}
+            {loop && <video ref={video} src={previewUrl(tool.id, version!.version, loop)} muted loop playsInline preload="metadata" />}
+            {version?.demo_url && (
+                <a className="btn btn-primary demo-open" href={version.demo_url} target="_blank" rel="noreferrer" data-tip="The live demo, in its own window">▶ Open demo</a>
+            )}
         </div>
     );
 }
