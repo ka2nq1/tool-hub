@@ -6,7 +6,7 @@ import { addMaintainer, canPublish, fetchInstalls, fetchMaintainers, fetchTool, 
 import { ago } from "../lib/format";
 import { specFor } from "../lib/plan";
 import { copy, toast, togglePick, usePack } from "../lib/store";
-import { previewUrl } from "../lib/supabase";
+import { previewUrl, supabase } from "../lib/supabase";
 import type { Profile, Status, Tool, ToolVersion } from "../lib/types";
 import { Reviews } from "./Reviews";
 
@@ -180,7 +180,7 @@ function Maintainers({ tool }: { tool: Tool }) {
     const [owner, setOwner] = useState(false);
     useEffect(() => {
         fetchMaintainers(tool.id).then(setList);
-        import("../lib/supabase").then(({ supabase }) => supabase.auth.getUser()).then(({ data }) => setOwner(data.user?.id === tool.owner_id));
+        supabase.auth.getUser().then(({ data }) => setOwner(data.user?.id === tool.owner_id));
     }, [tool.id, tool.owner_id]);
     const add = async () => {
         try { await addMaintainer(tool.id, email); setEmail(""); setList(await fetchMaintainers(tool.id)); toast("Maintainer added"); } catch (e) { toast((e as Error).message); }

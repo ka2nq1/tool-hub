@@ -15,14 +15,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HUB_ROOT, loadEnv } from "./env.mjs";
 import { writeFileSync } from "node:fs";
+import { pagesUrl } from "./pages-url.mjs";
 
 const dryRun = process.argv.includes("--dry-run");
 const env = loadEnv([
     "SUPABASE_PROJECT_REF", "SUPABASE_ACCESS_TOKEN", "VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY",
-    "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "CLOUDFLARE_PAGES_PROJECT",
+    "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "CLOUDFLARE_PAGES_PROJECT", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN",
 ]);
 const API = `https://api.supabase.com/v1/projects/${env.SUPABASE_PROJECT_REF}`;
-const SITE = `https://${env.CLOUDFLARE_PAGES_PROJECT}.pages.dev`;
+const SITE = await pagesUrl(env);
 export const CLI_CALLBACK_PORT = 53682;
 
 async function api(method, path, body) {

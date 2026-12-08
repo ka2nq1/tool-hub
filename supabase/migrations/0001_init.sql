@@ -314,8 +314,8 @@ create policy "publish" on public.tool_versions for insert to authenticated
     with check (public.can_publish(tool_id) and published_by = auth.uid());
 create policy "delete" on public.tool_versions for delete to authenticated using (public.is_admin());
 
-create policy "own" on public.likes for insert to authenticated with check (user_id = auth.uid());
-create policy "own" on public.likes for delete to authenticated using (user_id = auth.uid());
+create policy "insert own" on public.likes for insert to authenticated with check (user_id = auth.uid());
+create policy "delete own" on public.likes for delete to authenticated using (user_id = auth.uid());
 
 create policy "write own" on public.reviews for insert to authenticated with check (user_id = auth.uid());
 revoke update on public.reviews from authenticated;
@@ -323,26 +323,26 @@ grant update (rating, body, version) on public.reviews to authenticated;
 create policy "edit own" on public.reviews for update to authenticated using (user_id = auth.uid());
 create policy "delete own" on public.reviews for delete to authenticated using (user_id = auth.uid() or public.is_admin());
 
-create policy "own" on public.installs for insert to authenticated with check (user_id = auth.uid());
-create policy "own" on public.packs for insert to authenticated with check (created_by = auth.uid());
+create policy "insert own" on public.installs for insert to authenticated with check (user_id = auth.uid());
+create policy "insert own" on public.packs for insert to authenticated with check (created_by = auth.uid());
 
-create policy "own" on public.requests for insert to authenticated with check (author_id = auth.uid());
+create policy "insert own" on public.requests for insert to authenticated with check (author_id = auth.uid());
 revoke update on public.requests from authenticated;
 grant update (title, body) on public.requests to authenticated;
 create policy "edit own" on public.requests for update to authenticated using (author_id = auth.uid() or public.is_admin());
 create policy "delete" on public.requests for delete to authenticated using (author_id = auth.uid() or public.is_admin());
-create policy "own" on public.request_votes for insert to authenticated with check (user_id = auth.uid());
-create policy "own" on public.request_votes for delete to authenticated using (user_id = auth.uid());
-create policy "own" on public.request_comments for insert to authenticated with check (user_id = auth.uid());
-create policy "own" on public.request_comments for delete to authenticated using (user_id = auth.uid() or public.is_admin());
+create policy "insert own" on public.request_votes for insert to authenticated with check (user_id = auth.uid());
+create policy "delete own" on public.request_votes for delete to authenticated using (user_id = auth.uid());
+create policy "insert own" on public.request_comments for insert to authenticated with check (user_id = auth.uid());
+create policy "delete own" on public.request_comments for delete to authenticated using (user_id = auth.uid() or public.is_admin());
 
-create policy "own" on public.platform_feedback for insert to authenticated with check (user_id = auth.uid());
+create policy "insert own" on public.platform_feedback for insert to authenticated with check (user_id = auth.uid());
 revoke update on public.platform_feedback from authenticated;
 grant update (status) on public.platform_feedback to authenticated;
 create policy "admin" on public.platform_feedback for update to authenticated using (public.is_admin());
 
-create policy "own" on public.vfx_presets for insert to authenticated with check (author_id = auth.uid());
-create policy "own" on public.vfx_presets for delete to authenticated using (author_id = auth.uid());
+create policy "insert own" on public.vfx_presets for insert to authenticated with check (author_id = auth.uid());
+create policy "delete own" on public.vfx_presets for delete to authenticated using (author_id = auth.uid());
 
 -- ─── Storage ───────────────────────────────────────────────────────────────────
 -- packages/<tool>/<version>/…  private; previews/<tool>/<version>/…  public (catalog cards).
