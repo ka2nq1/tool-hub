@@ -18,6 +18,7 @@
  * In a project (a playable; --project <dir>, default: here):
  *   toolhub add <id[@version][=module,…]>…   several at once; dependencies come along
  *   toolhub add --pack <pack-id>             a set picked in the catalog
+ *     --set [<id>.]<setting>=<value>          a tool's install setting, e.g. --set path-editor.hotkey=KeyB
  *   toolhub status [--all]
  *   toolhub update [id…]
  *   toolhub push <file…> [--source <dir>]    a fix made here → the tool's source folder
@@ -52,6 +53,7 @@ const args = [];
 for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) args.push(a);
+    else if (a === "--set") flags.set(a, [...(flags.get(a) ?? []), argv[++i]]);
     else if (["--project", "--dir", "--pack", "--source"].includes(a)) flags.set(a, argv[++i]);
     else flags.set(a, true);
 }
@@ -156,7 +158,7 @@ try {
         case "list": await cmdList([]); break;
         case "search": await cmdList(rest); break;
         case "info": await cmdInfo(rest[0]); break;
-        case "add": await cmdAdd(project(), await packSpecs(rest)); break;
+        case "add": await cmdAdd(project(), await packSpecs(rest), { settings: flags.get("--set") ?? [] }); break;
         case "status": await cmdStatus(project(), flags.has("--all")); break;
         case "update": await cmdUpdate(project(), rest); break;
         case "push": await cmdPush(project(), rest, { source: flags.get("--source") }); break;

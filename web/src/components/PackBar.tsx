@@ -17,10 +17,10 @@ export async function loadManifest(id: string, version: string | null): Promise<
     return data.manifest as Manifest;
 }
 
-export async function downloadZip(specs: string[], name: string, progress: (text: string) => void) {
+export async function downloadZip(specs: string[], name: string, progress: (text: string) => void, settings: Record<string, Record<string, string>> = {}) {
     progress(t("Resolving dependencies…"));
     const entries = await plan(specs, loadManifest);
-    const blob = await buildZip(entries, (done, total) => progress(t("Downloading {done}/{total}", { done, total })));
+    const blob = await buildZip(entries, (done, total) => progress(t("Downloading {done}/{total}", { done, total })), settings);
     saveBlob(blob, `${name}.zip`);
     return [...entries.values()].map((e) => e.manifest.id);
 }

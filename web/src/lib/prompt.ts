@@ -3,8 +3,9 @@
  * integrates by the tool's guide, adapts it to the playable (rules and skills included) and checks it.
  * Always English, whatever the UI language: it is read by Claude Code.
  */
-export function installPrompt(specs: string[]): string {
-    const command = `toolhub add ${specs.join(" ")}`;
+/** `sets`: install settings that differ from the tool's defaults, as `<id>.<name>=<value>`. */
+export function installPrompt(specs: string[], sets: string[] = []): string {
+    const command = `toolhub add ${specs.join(" ")}${sets.map((s) => ` --set ${s}`).join("")}`;
     return (
         "Install from ToolHub into this playable: {list}.\n" +
         "1. Use the /toolhub skill. If the toolhub command is missing: git clone https://github.com/ka2nq1/tool-hub ~/projects/tool-hub && cd ~/projects/tool-hub && npm install && npm run link, then toolhub login.\n" +

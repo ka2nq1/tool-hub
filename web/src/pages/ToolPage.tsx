@@ -10,6 +10,7 @@ import { installPrompt } from "../lib/prompt";
 import { toolText, versionI18n } from "../lib/localize";
 import { lang } from "../lib/i18n";
 import { LocalizationBadge } from "../components/Localization";
+import { KeyPicker } from "../components/KeyPicker";
 import { copy, toast, toastError, togglePick, usePack } from "../lib/store";
 import { previewUrl, supabase } from "../lib/supabase";
 import type { Profile, Status, Tool, ToolVersion } from "../lib/types";
@@ -129,26 +130,40 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
     const named = useMemo(() => (m ? Object.keys(m.modules).filter((n) => n && !m.modules[n].auto?.length) : []), [m]);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [busy, setBusy] = useState<string | null>(null);
+    const [settings, setSettings] = useState<Record<string, string>>({});
     const pack = usePack();
     useEffect(() => { if (m) setSelected(new Set(named.filter((n) => m.modules[n].default))); }, [m, named]);
+    useEffect(() => { setSettings(Object.fromEntries(Object.entries(m?.settings ?? {}).map(([k, s]) => [k, s.default]))); }, [m]);
     if (!m) return <div className="card install"><b>{t("Install")}</b><div className="muted">{t("No published version yet.")}</div></div>;
 
     const latest = version === versions[0]?.version;
     const base = specFor(m, selected);
     const spec = latest ? base : base.replace(m.id, `${m.id}@${version}`);
-    const command = `toolhub add ${spec}`;
-    const prompt = installPrompt([spec]);
+    const sets = Object.entries(settings).filter(([k, v]) => m.settings?.[k] && v !== m.settings[k].default).map(([k, v]) => `${m.id}.${k}=${v}`);
+    const command = `toolhub add ${spec}${sets.map((s) => ` --set ${s}`).join("")}`;
+    const prompt = installPrompt([spec], sets);
     const groups: Record<string, string[]> = {};
     const tr = versionI18n(m);
     for (const n of named) { const g = m.modules[n].group; (groups[(g && tr?.groups?.[g]) || g || t("Modules")] ??= []).push(n); }
     const toggle = (n: string) => { const s = new Set(selected); s.has(n) ? s.delete(n) : s.add(n); setSelected(s); };
     const zip = async () => {
-        try { await downloadZip([spec], `${m.id}-${version}`, setBusy); } catch (e) { toastError(e); } finally { setBusy(null); }
+        try { await downloadZip([spec], `${m.id}-${version}`, setBusy, { [m.id]: settings }); } catch (e) { toastError(e); } finally { setBusy(null); }
     };
 
     return (
         <div className="card install">
             <b>{t("Install")}</b>
+            {Object.entries(m.settings ?? {}).map(([name, s]) => (
+                <div key={name} className="setting">
+                    <div className="grow">
+                        <div className="caption" style={{ color: "var(--text)" }}>{tr?.settings?.[name] || s.label}</div>
+                        {s.type === "key" && <div className="caption">{t("Pick before installing; the playable keeps it in its own file and can change it later.")}</div>}
+                    </div>
+                    {s.type === "key"
+                        ? <KeyPicker value={settings[name] ?? s.default} fallback={s.default} onChange={(v) => setSettings({ ...settings, [name]: v })} />
+                        : <input className="input" style={{ width: 140 }} value={settings[name] ?? s.default} onChange={(e) => setSettings({ ...settings, [name]: e.target.value })} />}
+                </div>
+            ))}
             <div className="caption">{t("Prompt for Claude Code — paste it into Claude Code in the playable: it installs, integrates, adapts and checks everything")}</div>
             <div className="cmd prompt"><span>{prompt}</span></div>
             <button className="btn btn-primary" onClick={() => copy(prompt)}>{Icon.copy} {t("Copy prompt")}</button>

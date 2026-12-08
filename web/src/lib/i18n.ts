@@ -291,6 +291,12 @@ const UK: Record<string, Entry> = {
     "in English": "англійською",
     "No short description yet — the details are below.": "Короткого опису ще немає — подробиці нижче.",
 
+    // Install settings
+    "Click, then press the key": "Клікни, потім натисни клавішу",
+    "Press a key…": "Натисни клавішу…",
+    "Default: {key}": "За замовчуванням: {key}",
+    "Pick before installing; the playable keeps it in its own file and can change it later.": "Вибери перед встановленням; плеєбл зберігає її у власному файлі, і її можна змінити пізніше.",
+
     // Requests
     "Open": "Відкритий",
     "In progress": "У роботі",

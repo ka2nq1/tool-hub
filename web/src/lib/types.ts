@@ -8,10 +8,13 @@ export interface ModuleInfo { summary?: string; group?: string; default?: boolea
 /** The resolved manifest `toolhub pack` writes (cli/lib/pack.mjs). */
 /** A tool's texts in one language (i18n/<lang>.json); anything missing falls back to the English manifest. */
 export interface ToolText { name?: string; summary?: string; description?: string }
-export interface ToolI18n extends ToolText { groups?: Record<string, string>; modules?: Record<string, string>; readme?: string }
+export interface ToolI18n extends ToolText { groups?: Record<string, string>; modules?: Record<string, string>; settings?: Record<string, string>; readme?: string }
+
+/** Chosen on the tool page before install (`--set`), filled into scaffold files as {{toolhub:<name>}}. */
+export interface Setting { type: "key" | "text"; label: string; default: string }
 
 export interface Manifest {
-    id: string; name: string; version: string; summary: string; kind: Kind; description?: string; i18n?: Record<string, ToolI18n>;
+    id: string; name: string; version: string; summary: string; kind: Kind; description?: string; i18n?: Record<string, ToolI18n>; settings?: Record<string, Setting>;
     tags?: string[]; compat?: Record<string, string>; requires?: string[]; suggests?: string[]; next?: string[];
     shortFamily?: string; modules: Record<string, ModuleInfo>;
     docs: { readme?: string; integration?: string; changelog?: string; extra?: string[] };

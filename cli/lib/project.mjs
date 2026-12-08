@@ -16,7 +16,7 @@
  * files nobody changed.
  */
 
-import { existsSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { homedir } from "node:os";
 import { BASE } from "./manifest.mjs";
@@ -179,20 +179,51 @@ function writeDocsAndRule(project, entry) {
     writeFileSync(rule, `${lines.join("\n")}\n`);
 }
 
-function apply(project, entries, report, { onlyNew = false } = {}) {
+/**
+ * A tool's install settings (manifest `settings`, e.g. the key that opens its editor): the default,
+ * then what this project chose before, then `--set [<id>.]<name>=<value>`. Scaffold files get them
+ * through `{{toolhub:<name>}}` when they are first copied — after that the file is the project's own.
+ */
+function settingsFor(project, m, given) {
+    const out = {};
+    for (const [name, s] of Object.entries(m.settings ?? {})) out[name] = s.default;
+    Object.assign(out, project.lock.tools[m.id]?.settings);
+    for (const item of given) {
+        const at = item.indexOf("=");
+        if (at < 0) throw new Error(`--set ${item}: expected [<tool>.]<setting>=<value>`);
+        const key = item.slice(0, at), value = item.slice(at + 1);
+        const dot = key.lastIndexOf(".");
+        const [tool, name] = dot < 0 ? [null, key] : [key.slice(0, dot), key.slice(dot + 1)];
+        if ((tool === null || tool === m.id) && m.settings?.[name]) out[name] = value;
+        else if (tool === m.id) throw new Error(`${m.id} has no setting "${name}" (${Object.keys(m.settings ?? {}).join(", ") || "none"})`);
+    }
+    return out;
+}
+
+const fillSettings = (text, settings) => text.replace(/\{\{toolhub:([\w-]+)\}\}/g, (all, name) => (name in settings ? String(settings[name]) : all));
+
+function apply(project, entries, report, { onlyNew = false, settings: given = [] } = {}) {
     for (const entry of entries.values()) {
         const m = entry.pkg.manifest;
+        const settings = settingsFor(project, m, given);
         for (const path of filesOf(entry)) {
             if (onlyNew && project.lock.files[path]) continue;
             track(project, entry.pkg, path, report);
         }
         for (const { path } of scaffoldOf(entry)) {
             if (existsSync(join(project.dir, path))) continue;
-            project.copy(join(entry.pkg.dir, "scaffold", path), path);
+            const src = join(entry.pkg.dir, "scaffold", path);
+            const text = readFileSync(src);
+            if (!project.dryRun && Object.keys(settings).length && text.includes("{{toolhub:")) {
+                mkdirSync(dirname(join(project.dir, path)), { recursive: true });
+                writeFileSync(join(project.dir, path), fillSettings(text.toString("utf8"), settings));
+            } else project.copy(src, path);
             report.scaffolded.push(path);
         }
         const before = project.lock.tools[m.id];
-        project.lock.tools[m.id] = { version: m.version, modules: [...entry.modules].sort() };
+        project.lock.tools[m.id] = { version: m.version, modules: [...entry.modules].sort(), ...(Object.keys(settings).length ? { settings } : {}) };
+        const changed = Object.entries(settings).filter(([k, v]) => before?.settings?.[k] !== undefined && before.settings[k] !== v);
+        if (changed.length) report.tools.push(`${m.id}: ${changed.map(([k, v]) => `${k}=${v}`).join(", ")} — files made from it earlier keep the old value; change them by hand`);
         writeDocsAndRule(project, entry);
         const added = [...entry.modules].filter((n) => !before?.modules.includes(n));
         report.tools.push(`${m.id}@${m.version}${before ? (before.version !== m.version ? ` (was ${before.version})` : "") : " (new)"}${added.length ? ` +${added.join(", +")}` : ""}`);
@@ -206,11 +237,11 @@ async function reportInstalls(project, entries) {
     try { await rest("installs", { method: "POST", body: rows }); } catch { /* offline or not signed in: installing still worked */ }
 }
 
-export async function cmdAdd(project, specs) {
+export async function cmdAdd(project, specs, { settings = [] } = {}) {
     if (!specs.length) throw new Error("usage: toolhub add <id[@version][=module,…]>…");
     const entries = await plan(project, specs);
     const report = { tools: [], copied: [], scaffolded: [], skipped: [] };
-    apply(project, entries, report);
+    apply(project, entries, report, { settings });
     project.save();
     await reportInstalls(project, entries);
     print(report, project.dryRun);

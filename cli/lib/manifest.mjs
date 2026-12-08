@@ -28,7 +28,7 @@ export function findManifest(dir) {
  * toolhub.json — { name?, summary?, description?, groups?: {group: text}, modules?: {module: summary} }
  * — and i18n/README.<lang>.md for the detailed description. Code and INTEGRATION.md stay English.
  */
-export const I18N_KEYS = ["name", "summary", "description", "groups", "modules"];
+export const I18N_KEYS = ["name", "summary", "description", "groups", "modules", "settings"];
 function loadI18n(root, m) {
     const out = { ...(m.i18n ?? {}) };
     const dir = join(root, "i18n");
@@ -101,6 +101,12 @@ export function expand({ root, manifest: m }) {
         for (const key of Object.keys(tr)) if (![...I18N_KEYS, "readme"].includes(key)) errors.push(`i18n/${lang}: unknown key "${key}" (${I18N_KEYS.join(", ")})`);
         for (const name of Object.keys(tr.modules ?? {})) if (!(m.modules ?? {})[name]) warnings.push(`i18n/${lang}: module "${name}" does not exist`);
         if (tr.summary?.length > 240) warnings.push(`i18n/${lang}: summary is over 240 characters — the card cuts it`);
+    }
+    for (const [name, s] of Object.entries(m.settings ?? {})) {
+        if (!/^[a-z][\w-]*$/.test(name)) errors.push(`settings.${name}: lowercase name (letters, digits, - and _)`);
+        if (!["key", "text"].includes(s.type)) errors.push(`settings.${name}.type: "key" (a KeyboardEvent.code such as KeyV) or "text"`);
+        if (!s.label) errors.push(`settings.${name}.label: what it is for, shown on the tool's page`);
+        if (s.type === "key" && !/^[A-Z][A-Za-z0-9]+$/.test(s.default ?? "")) errors.push(`settings.${name}.default: a KeyboardEvent.code such as "KeyV"`);
     }
     if (!m.i18n?.uk) warnings.push("not localized — add i18n/uk.json (name, summary, description, groups, modules) and optionally i18n/README.uk.md; the hub marks the tool “EN only” until then");
     if (!m.description) warnings.push("no description — a few sentences shown on the tool page above the collapsed README");
