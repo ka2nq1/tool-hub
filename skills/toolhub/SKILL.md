@@ -10,7 +10,7 @@ The CLI is `toolhub` (`node ~/projects/tool-hub/cli/toolhub.mjs` if it is not li
 ## 1. Find
 
 - `toolhub search <words>` (English words: ids, tags and summaries are in English), `toolhub list`.
-- `toolhub info <id>` lists modules (a tool may come in parts: `vfx-lab` = core, lab, effect/*, adapter/*).
+- `toolhub info <id>` lists modules (a tool may come in parts: `vfx-lab` = core, lab, effect/*; `kit-editor` = the editor + adapter/* map effects). Tools never depend on each other: each one brings what it needs.
 - Show the person at most three candidates with one line each and let them choose. If nothing fits,
   say so: it is a candidate for the request board, not something to invent here.
 
@@ -18,8 +18,8 @@ The CLI is `toolhub` (`node ~/projects/tool-hub/cli/toolhub.mjs` if it is not li
 
 - Run from the playable root. Always `--dry-run` first and show what lands where.
 - Pick modules deliberately: only the effects asked for (`vfx-lab=firepit,sky`); the lab
-  (`=lab,…`) only if they want to tune inside the project; `adapter/<id>` only if the playable has
-  the kit editor or wants it.
+  (`=lab,…`) only if they want to tune inside the project; `kit-editor=adapter/<id>` only if the
+  playable has the kit editor or wants it. A spec copied from the hub's page is already chosen: use it as is.
 - Then `toolhub add <spec>…`. Report *skipped* files: they exist with other content, so never
   overwrite them; ask.
 
@@ -31,7 +31,14 @@ The CLI is `toolhub` (`node ~/projects/tool-hub/cli/toolhub.mjs` if it is not li
   loop, existing controllers) and confirm anything ambiguous with the person.
 - Write the integration in the project's own files. Do not edit tool files for game needs; a real
   bug fix there is fine. Afterwards suggest `toolhub push <file>` so it goes back to the tool.
-- Stop after integration and say what to look at. Do not run the game or take screenshots unless asked.
+- **Claude files the tool brings** (`.claude/rules/*`, `.claude/skills/*`, `.claude/agents/*` other
+  than `toolhub-<id>.md`): they are installed as they are. Adapt the project around them: drop from
+  `CLAUDE.md` what a new rule now covers, keep the project's stricter lines, and if the project
+  already had a same-named skill or agent, compare and keep the adapted one (`toolhub diverge`).
+- **Verify** when the request asks for it (the hub's install prompt does): the project's typecheck
+  and build/export pass, the game starts without new console errors if a quick headless check is
+  available. No screenshot loops. Report what was installed, what was adapted and where, and what to
+  look at by hand.
 
 ## Update
 

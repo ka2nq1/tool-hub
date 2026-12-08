@@ -48,14 +48,16 @@ export async function buildZip(entries: Map<string, PlanEntry>, onProgress: (don
         lock.tools[m.id] = { version: m.version, modules: [...modules].sort() };
         zip.file(`.claude/rules/toolhub-${m.id}.md`, ruleFor({ manifest: m, modules }));
     }
+    // Two tools may ship the same file (tools are self-contained); the first one listed owns it.
+    const seen = new Set<string>();
+    const queue = jobs.filter((j) => (seen.has(j.to) ? false : (seen.add(j.to), true)));
     let done = 0;
-    const queue = [...jobs];
     await Promise.all(Array.from({ length: 6 }, async () => {
         for (let job = queue.shift(); job; job = queue.shift()) {
             const data = await fetchFile(job.from);
             zip.file(job.to, data);
             if (job.tracked) lock.files[job.to] = { tool: job.tool, hash: await sha1(data) };
-            onProgress(++done, jobs.length);
+            onProgress(++done, seen.size);
         }
     }));
     lock.files = Object.fromEntries(Object.entries(lock.files).sort(([a], [b]) => a.localeCompare(b)));

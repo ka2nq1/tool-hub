@@ -7,7 +7,7 @@
  * Spec: docs/manifest.md.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { posix, readJson, SEMVER, walk } from "./util.mjs";
 
@@ -21,6 +21,25 @@ export function findManifest(dir) {
     const file = resolve(dir, MANIFEST);
     if (!existsSync(file)) throw new Error(`no ${MANIFEST} in ${resolve(dir)}`);
     return file;
+}
+
+/**
+ * Translations of what the hub shows (the tool's own language is English): i18n/<lang>.json next to
+ * toolhub.json — { name?, summary?, description?, groups?: {group: text}, modules?: {module: summary} }
+ * — and i18n/README.<lang>.md for the detailed description. Code and INTEGRATION.md stay English.
+ */
+export const I18N_KEYS = ["name", "summary", "description", "groups", "modules"];
+function loadI18n(root, m) {
+    const out = { ...(m.i18n ?? {}) };
+    const dir = join(root, "i18n");
+    if (!existsSync(dir)) return out;
+    for (const file of readdirSync(dir)) {
+        const json = /^([a-z]{2})\.json$/.exec(file);
+        const readme = /^README\.([a-z]{2})\.md$/.exec(file);
+        if (json) out[json[1]] = { ...out[json[1]], ...readJson(join(dir, file)) };
+        if (readme) out[readme[1]] = { ...out[readme[1]], readme: readFileSync(join(dir, file), "utf8") };
+    }
+    return out;
 }
 
 /** Defaults the conventions fill in, so a tool made from the template needs almost nothing. */
@@ -40,6 +59,7 @@ export function loadSource(dir) {
         m.demo = { dir: "demo", build: "npx vite build --base ./", out: "dist" };
     }
     m.preview ??= m.demo ? posix(join(m.demo.dir === "." ? "" : m.demo.dir, "preview")) : "preview";
+    m.i18n = loadI18n(root, m);
     return { root, manifest: m };
 }
 
@@ -66,6 +86,7 @@ export function expand({ root, manifest: m }) {
     const errors = [], warnings = [];
     if (!ID.test(m.id ?? "")) errors.push(`id: "${m.id}" — lowercase letters, digits and dashes`);
     if (!m.name) errors.push("name is missing");
+    if (m.requires?.length) errors.push(`requires: ${JSON.stringify(m.requires)} — tools are self-contained and never require another tool; ship the files it needs, or move it to "suggests"`);
     if (!SEMVER.test(m.version ?? "")) errors.push(`version: "${m.version}" is not semver (1.2.3)`);
     if (!m.summary) errors.push("summary is missing — one line, shown on the catalog card");
     else if (m.summary.length > 240) warnings.push("summary is over 240 characters — the card cuts it");
@@ -74,6 +95,15 @@ export function expand({ root, manifest: m }) {
     }
     const integration = resolve(root, m.docs.integration);
     if (existsSync(integration) && readFileSync(integration, "utf8").includes("TODO")) warnings.push(`${m.docs.integration} still has TODOs`);
+    if (m.description && m.description.length > 700) warnings.push("description is over 700 characters — keep it short; the long story belongs in the README");
+    for (const [lang, tr] of Object.entries(m.i18n ?? {})) {
+        if (lang === "en") errors.push("i18n/en — English is the manifest itself; translations are other languages");
+        for (const key of Object.keys(tr)) if (![...I18N_KEYS, "readme"].includes(key)) errors.push(`i18n/${lang}: unknown key "${key}" (${I18N_KEYS.join(", ")})`);
+        for (const name of Object.keys(tr.modules ?? {})) if (!(m.modules ?? {})[name]) warnings.push(`i18n/${lang}: module "${name}" does not exist`);
+        if (tr.summary?.length > 240) warnings.push(`i18n/${lang}: summary is over 240 characters — the card cuts it`);
+    }
+    if (!m.i18n?.uk) warnings.push("not localized — add i18n/uk.json (name, summary, description, groups, modules) and optionally i18n/README.uk.md; the hub marks the tool “EN only” until then");
+    if (!m.description) warnings.push("no description — a few sentences shown on the tool page above the collapsed README");
     if (!KINDS.includes(m.kind)) errors.push(`kind: "${m.kind}" — one of ${KINDS.join(", ")}`);
     if (!existsSync(resolve(root, m.docs.integration))) errors.push(`docs.integration: ${m.docs.integration} is missing — Claude Code integrates from it`);
     for (const key of ["readme", "changelog"]) {
@@ -98,7 +128,8 @@ export function expand({ root, manifest: m }) {
         add(mod.files ?? [], files, name, `modules.${name}.files`);
         add(mod.scaffold ?? [], scaffold, name, `modules.${name}.scaffold`);
         for (const r of [...(mod.requires ?? []), ...(mod.auto ?? [])]) {
-            if (!r.startsWith("tool:") && !names.includes(r)) errors.push(`module "${name}": unknown module "${r}"`);
+            if (r.startsWith("tool:")) errors.push(`module "${name}": "${r}" — tools are self-contained and never require another tool; ship the files it needs, or name the other tool in "suggests"`);
+            else if (!names.includes(r)) errors.push(`module "${name}": unknown module "${r}"`);
         }
     }
     if (m.shortFamily && !names.some((n) => n.startsWith(`${m.shortFamily}/`))) errors.push(`shortFamily: no module "${m.shortFamily}/…"`);

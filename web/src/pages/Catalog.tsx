@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ToolCard } from "../components/ToolCard";
-import { fetchTools, myLikes } from "../lib/data";
+import { fetchTools, myLikes, setLike } from "../lib/data";
+import { toastError } from "../lib/store";
 import { KIND_LABEL } from "../lib/format";
+import { t } from "../lib/i18n";
 import type { Profile, Tool } from "../lib/types";
 
-type Sort = "popular" | "new" | "updated" | "rating";
+type Sort = "popular" | "new" | "updated" | "installs";
 
 /** Every word must match somewhere; a word may be misspelt by a letter if it is long enough. */
 function matches(tool: Tool, q: string): number {
-    const hay = `${tool.id} ${tool.name} ${tool.summary} ${tool.tags.join(" ")} ${tool.kind}`.toLowerCase();
+    const tr = Object.values(tool.i18n ?? {}).map((x) => `${x.name ?? ""} ${x.summary ?? ""}`).join(" ");
+    const hay = `${tool.id} ${tool.name} ${tool.summary} ${tr} ${tool.tags.join(" ")} ${tool.kind}`.toLowerCase();
     let score = 0;
     for (const word of q.toLowerCase().split(/\s+/).filter(Boolean)) {
-        if (tool.name.toLowerCase().includes(word) || tool.id.includes(word)) score += 3;
+        if (tool.name.toLowerCase().includes(word) || tool.id.includes(word) || Object.values(tool.i18n ?? {}).some((x) => x.name?.toLowerCase().includes(word))) score += 3;
         else if (hay.includes(word)) score += 1;
-        else if (word.length >= 4 && hay.split(/[^a-z0-9]+/).some((w) => near(w, word))) score += 0.5;
+        else if (word.length >= 4 && hay.split(/[^a-zа-яіїєґ0-9]+/).some((w) => near(w, word))) score += 0.5;
         else return 0;
     }
     return score;
@@ -60,48 +63,64 @@ export function Catalog({ me, mine }: { me: Profile; mine?: boolean }) {
             popular: (t) => t.likes_count * 3 + t.downloads_count + (t.verified ? 5 : 0),
             new: (t) => +new Date(t.created_at),
             updated: (t) => +new Date(t.updated_at),
-            rating: (t) => Number(t.rating_avg ?? 0) * 100 + t.reviews_count,
+            installs: (t) => t.downloads_count,
         };
         return list.sort((a, b) => (q ? b.score - a.score : 0) || by[sort](b.t) - by[sort](a.t)).map((x) => x.t);
     }, [tools, q, kind, tag, status, sort, mine, me.id]);
 
+    // Optimistic: the heart flips at once, and flips back if the database says no.
+    const like = async (tool: Tool) => {
+        const on = !likes.has(tool.id);
+        const apply = (value: boolean) => {
+            setLikes((s) => { const n = new Set(s); value ? n.add(tool.id) : n.delete(tool.id); return n; });
+            setTools((list) => list?.map((x) => (x.id === tool.id ? { ...x, likes_count: x.likes_count + (value === on ? (on ? 1 : -1) : 0) } : x)) ?? null);
+        };
+        apply(on);
+        try { await setLike(tool.id, on); }
+        catch (e) {
+            setLikes((s) => { const n = new Set(s); on ? n.delete(tool.id) : n.add(tool.id); return n; });
+            setTools((list) => list?.map((x) => (x.id === tool.id ? { ...x, likes_count: x.likes_count + (on ? -1 : 1) } : x)) ?? null);
+            toastError(e);
+        }
+    };
+
     return (
         <div className="page">
-            {mine && <div className="row" style={{ marginBottom: 18 }}><h2>My tools</h2><span className="muted">— tools you own. Maintainer rights are on each tool's page.</span></div>}
+            {mine && <div className="row" style={{ marginBottom: 18 }}><h2>{t("My tools")}</h2><span className="muted">{t("— tools you own. Maintainer rights are on each tool's page.")}</span></div>}
             <div className="filters" data-tour="filters">
-                <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} data-tip="Where the tool lives: in the game's build, only in development, in build scripts, or only for Claude Code.">
-                    <option value="">Type: all</option>
-                    {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} data-tip={t("Where the tool lives: in the game's build, only in development, in build scripts, or only for Claude Code.")}>
+                    <option value="">{t("Type: all")}</option>
+                    {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{t(label)}</option>)}
                 </select>
                 <select className="select" value={tag} onChange={(e) => setTag(e.target.value)}>
-                    <option value="">Tags: all</option>
+                    <option value="">{t("Tags: all")}</option>
                     {tags.map((t) => <option key={t}>{t}</option>)}
                 </select>
                 <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
-                    <option value="active">Status: not deprecated</option>
-                    <option value="verified">Verified</option>
-                    <option value="stable">Stable</option>
-                    <option value="experimental">Experimental</option>
-                    <option value="deprecated">Deprecated</option>
-                    <option value="">Everything</option>
+                    <option value="active">{t("Status: not deprecated")}</option>
+                    <option value="verified">{t("Verified")}</option>
+                    <option value="stable">{t("Stable")}</option>
+                    <option value="experimental">{t("Experimental")}</option>
+                    <option value="deprecated">{t("Deprecated")}</option>
+                    <option value="">{t("Everything")}</option>
                 </select>
                 <div className="grow" />
                 <select className="select" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                    <option value="popular">Sort: Popular</option>
-                    <option value="new">Sort: New</option>
-                    <option value="updated">Sort: Recently updated</option>
-                    <option value="rating">Sort: Top rated</option>
+                    <option value="popular">{t("Sort: Popular")}</option>
+                    <option value="new">{t("Sort: New")}</option>
+                    <option value="updated">{t("Sort: Recently updated")}</option>
+                    <option value="installs">{t("Sort: Most installed")}</option>
                 </select>
             </div>
-            {error && <div className="empty">Could not load the catalog: {error}</div>}
-            {!tools && !error && <div className="empty">Loading…</div>}
+            {error && <div className="empty">{t("Could not load the catalog: {error}", { error })}</div>}
+            {!tools && !error && <div className="empty">{t("Loading…")}</div>}
             {tools && !shown.length && (
                 <div className="empty">
-                    {q ? <>Nothing matches “{q}”.</> : mine ? <>You have not published a tool yet.</> : <>No tools yet.</>}
-                    <div style={{ marginTop: 12 }}><Link className="btn" to="/publish">How to publish a tool</Link></div>
+                    {q ? t("Nothing matches “{q}”.", { q }) : mine ? t("You have not published a tool yet.") : t("No tools yet.")}
+                    <div style={{ marginTop: 12 }}><Link className="btn" to="/publish">{t("How to publish a tool")}</Link></div>
                 </div>
             )}
-            <div className="grid">{shown.map((t, i) => <ToolCard key={t.id} tool={t} liked={likes.has(t.id)} tour={i === 0} />)}</div>
+            <div className="grid">{shown.map((t, i) => <ToolCard key={t.id} tool={t} liked={likes.has(t.id)} onLike={() => like(t)} tour={i === 0} />)}</div>
         </div>
     );
 }

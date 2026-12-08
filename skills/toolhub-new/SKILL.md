@@ -15,7 +15,8 @@ Follow `~/projects/tool-hub/docs/adding-a-tool.md`; manifest spec: `docs/manifes
    supply becomes an option or a host interface. List what you had to cut loose.
 3. **INTEGRATION.md**: fill every section from the code you just moved, especially *Inputs* (what
    to find in a project and how) and *Hooking it up* (the exact lines). The manifest's `next`: the
-   1–3 line version. Replace every TODO in the manifest and README.
+   1–3 line version. Replace every TODO in the manifest and README. Add `description` (a few sentences for the tool page)
+   and, if the author wants Ukrainian in the hub, `i18n/uk.json` (+ `i18n/README.uk.md`) — docs/manifest.md → «Опис і локалізація».
 4. **Demo** in `demo/main.ts` with `defineDemo`: the tool as a playable uses it, with the knobs that
    matter on the panel, imported from `../files/…`. Placeholder geometry instead of game assets.
    Never edit `demo/shell.ts`.

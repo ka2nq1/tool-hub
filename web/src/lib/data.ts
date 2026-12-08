@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import type { Profile, Review, Tool, ToolVersion } from "./types";
 import { compareVersions } from "./format";
+import { t } from "./i18n";
 
 function must<T>(res: { data: T | null; error: { message: string } | null }): T {
     if (res.error) throw new Error(res.error.message);
@@ -79,9 +80,9 @@ export async function fetchReviews(tool: string): Promise<Review[]> {
     return must(await supabase.from("reviews").select("*, user:profiles!reviews_user_id_fkey(name,avatar_url)").eq("tool_id", tool).order("created_at", { ascending: false })) as Review[];
 }
 
-export async function saveReview(tool: string, version: string, rating: number, body: string, existing?: number) {
-    if (existing) must(await supabase.from("reviews").update({ rating, body, version }).eq("id", existing));
-    else must(await supabase.from("reviews").insert({ tool_id: tool, version, rating, body }));
+export async function saveReview(tool: string, version: string, body: string, existing?: number) {
+    if (existing) must(await supabase.from("reviews").update({ body, version }).eq("id", existing));
+    else must(await supabase.from("reviews").insert({ tool_id: tool, version, body }));
 }
 
 export async function replyToReview(review: number, reply: string) {
@@ -183,3 +184,33 @@ export async function saveOnboarding(onboarding: Record<string, unknown>) {
     const { data: { user } } = await supabase.auth.getUser();
     must(await supabase.from("profiles").update({ onboarding }).eq("id", user!.id));
 }
+
+/* ─── Deleting a tool (owner or admin; the database checks) ─── */
+
+async function listFiles(bucket: string, prefix: string): Promise<string[]> {
+    const out: string[] = [];
+    for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase.storage.from(bucket).list(prefix, { limit: 1000, offset });
+        if (error) throw new Error(error.message);
+        for (const e of data) {
+            const path = `${prefix}/${e.name}`;
+            if (e.id === null) out.push(...(await listFiles(bucket, path))); // a folder
+            else out.push(path);
+        }
+        if (data.length < 1000) return out;
+    }
+}
+
+/** Files first (the storage rule asks the tools row who the owner is), then the row; the rest cascades. */
+export async function deleteTool(id: string) {
+    for (const bucket of ["packages", "previews", "demos"]) {
+        const paths = await listFiles(bucket, id);
+        for (let i = 0; i < paths.length; i += 100) {
+            const { error } = await supabase.storage.from(bucket).remove(paths.slice(i, i + 100));
+            if (error) throw new Error(error.message);
+        }
+    }
+    const rows = must(await supabase.from("tools").delete().eq("id", id).select("id"));
+    if (!rows.length) throw new Error(t("Only the owner or an admin can delete a tool"));
+}
+

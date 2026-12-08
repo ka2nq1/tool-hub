@@ -2,77 +2,203 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "ToolHub tool manifest",
     "type": "object",
-    "required": ["id", "name", "version", "summary", "kind"],
+    "required": [
+        "id",
+        "name",
+        "version",
+        "summary",
+        "kind"
+    ],
     "$defs": {
         "mapping": {
             "type": "array",
             "items": {
                 "type": "object",
-                "required": ["from"],
+                "required": [
+                    "from"
+                ],
                 "properties": {
-                    "from": { "type": "string", "description": "Path from the manifest (may leave the folder)" },
-                    "to": { "type": "string", "description": "Path in the playable; \"\" = its root" },
-                    "exclude": { "type": "array", "items": { "type": "string" } }
+                    "from": {
+                        "type": "string",
+                        "description": "Path from the manifest (may leave the folder)"
+                    },
+                    "to": {
+                        "type": "string",
+                        "description": "Path in the playable; \"\" = its root"
+                    },
+                    "exclude": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
                 },
                 "additionalProperties": false
             }
         },
-        "spec": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*(@[^=]+)?(=.+)?$" }
+        "spec": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*(@[^=]+)?(=.+)?$"
+        }
     },
     "properties": {
-        "$schema": { "type": "string" },
-        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-        "name": { "type": "string" },
-        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$" },
-        "summary": { "type": "string", "maxLength": 240 },
-        "kind": { "enum": ["runtime", "editor", "build", "skill", "mixed"] },
-        "tags": { "type": "array", "items": { "type": "string" } },
-        "compat": { "type": "object", "additionalProperties": { "type": "string" } },
-        "requires": { "type": "array", "items": { "$ref": "#/$defs/spec" } },
-        "suggests": { "type": "array", "items": { "$ref": "#/$defs/spec" } },
+        "$schema": {
+            "type": "string"
+        },
+        "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "name": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+        },
+        "summary": {
+            "type": "string",
+            "maxLength": 240
+        },
+        "kind": {
+            "enum": [
+                "runtime",
+                "editor",
+                "build",
+                "skill",
+                "mixed"
+            ]
+        },
+        "tags": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "compat": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "string"
+            }
+        },
+        "suggests": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/spec"
+            }
+        },
         "docs": {
             "type": "object",
             "properties": {
-                "readme": { "type": "string" },
-                "integration": { "type": "string" },
-                "changelog": { "type": "string" },
-                "extra": { "type": "array", "items": { "type": "string" } }
+                "readme": {
+                    "type": "string"
+                },
+                "integration": {
+                    "type": "string"
+                },
+                "changelog": {
+                    "type": "string"
+                },
+                "extra": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
             },
             "additionalProperties": false
         },
         "demo": {
             "type": "object",
-            "required": ["dir", "build", "out"],
+            "required": [
+                "dir",
+                "build",
+                "out"
+            ],
             "properties": {
-                "dir": { "type": "string" },
-                "build": { "type": "string" },
-                "out": { "type": "string", "description": "Build output, relative to dir" },
-                "env": { "type": "object", "additionalProperties": { "type": "string" } }
+                "dir": {
+                    "type": "string"
+                },
+                "build": {
+                    "type": "string"
+                },
+                "out": {
+                    "type": "string",
+                    "description": "Build output, relative to dir"
+                },
+                "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
             },
             "additionalProperties": false
         },
-        "preview": { "type": "string" },
-        "files": { "$ref": "#/$defs/mapping" },
-        "scaffold": { "$ref": "#/$defs/mapping" },
-        "shortFamily": { "type": "string" },
-        "next": { "type": "array", "items": { "type": "string" } },
-        "push": { "type": "string", "description": "Set to refuse toolhub push, with the reason" },
+        "preview": {
+            "type": "string"
+        },
+        "files": {
+            "$ref": "#/$defs/mapping"
+        },
+        "scaffold": {
+            "$ref": "#/$defs/mapping"
+        },
+        "shortFamily": {
+            "type": "string"
+        },
+        "next": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "push": {
+            "type": "string",
+            "description": "Set to refuse toolhub push, with the reason"
+        },
         "modules": {
             "type": "object",
-            "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$" },
+            "propertyNames": {
+                "pattern": "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$"
+            },
             "additionalProperties": {
                 "type": "object",
                 "properties": {
-                    "summary": { "type": "string" },
-                    "group": { "type": "string" },
-                    "default": { "type": "boolean" },
-                    "requires": { "type": "array", "items": { "type": "string" } },
-                    "auto": { "type": "array", "items": { "type": "string" } },
-                    "files": { "$ref": "#/$defs/mapping" },
-                    "scaffold": { "$ref": "#/$defs/mapping" }
+                    "summary": {
+                        "type": "string"
+                    },
+                    "group": {
+                        "type": "string"
+                    },
+                    "default": {
+                        "type": "boolean"
+                    },
+                    "requires": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "auto": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "files": {
+                        "$ref": "#/$defs/mapping"
+                    },
+                    "scaffold": {
+                        "$ref": "#/$defs/mapping"
+                    }
                 },
                 "additionalProperties": false
             }
+        },
+        "description": {
+            "type": "string",
+            "description": "A few sentences (markdown) shown on the tool page above the folded README"
         }
     },
     "additionalProperties": false

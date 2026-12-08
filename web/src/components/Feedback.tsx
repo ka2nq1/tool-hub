@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { sendFeedback } from "../lib/data";
+import { t } from "../lib/i18n";
 import { toast } from "../lib/store";
 import { Icon, Modal } from "./ui";
 
@@ -8,26 +9,32 @@ export function Feedback() {
     const [open, setOpen] = useState(false);
     const [kind, setKind] = useState("idea");
     const [body, setBody] = useState("");
+    const [busy, setBusy] = useState(false);
     const send = async () => {
-        await sendFeedback(kind, body.trim());
-        setOpen(false);
-        setBody("");
-        toast("Thanks — sent to the ToolHub admin");
+        setBusy(true);
+        try {
+            await sendFeedback(kind, body.trim());
+            setOpen(false);
+            setBody("");
+            toast(t("Thanks! Your feedback reached the ToolHub admin."), "ok");
+        } catch (e) {
+            toast(t("Could not send: {error}", { error: (e as Error).message }), "error");
+        } finally { setBusy(false); }
     };
     return (
         <>
-            <button className="btn fab" data-tour="feedback" onClick={() => setOpen(true)} data-tip="Something broken or missing in ToolHub itself? Tell the admin.">{Icon.chat} Feedback</button>
+            <button className="btn fab" data-tour="feedback" onClick={() => setOpen(true)} data-tip={t("Something broken or missing in ToolHub itself? Tell the admin.")}>{Icon.chat} {t("Feedback")}</button>
             {open && (
                 <Modal onClose={() => setOpen(false)}>
-                    <h3>Feedback on ToolHub</h3>
-                    <div className="caption">About a specific tool? Leave a review on its page instead — its author will see it.</div>
+                    <h3>{t("Feedback on ToolHub")}</h3>
+                    <div className="caption">{t("About a specific tool? Leave a review on its page instead — its author will see it.")}</div>
                     <select className="select" value={kind} onChange={(e) => setKind(e.target.value)}>
-                        <option value="idea">Idea</option><option value="bug">Bug</option><option value="other">Other</option>
+                        <option value="idea">{t("Idea")}</option><option value="bug">{t("Bug")}</option><option value="other">{t("Other")}</option>
                     </select>
-                    <textarea className="textarea" autoFocus placeholder="What happened, or what would help?" value={body} onChange={(e) => setBody(e.target.value)} />
+                    <textarea className="textarea" autoFocus placeholder={t("What happened, or what would help?")} value={body} onChange={(e) => setBody(e.target.value)} />
                     <div className="row" style={{ justifyContent: "flex-end" }}>
-                        <button className="btn btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-                        <button className="btn btn-primary" disabled={!body.trim()} onClick={send}>Send</button>
+                        <button className="btn btn-ghost" onClick={() => setOpen(false)}>{t("Cancel")}</button>
+                        <button className="btn btn-primary" disabled={!body.trim() || busy} onClick={send}>{busy ? t("Sending…") : t("Send")}</button>
                     </div>
                 </Modal>
             )}

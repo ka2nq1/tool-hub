@@ -5,7 +5,9 @@ import { Feedback } from "./components/Feedback";
 import { PackBar } from "./components/PackBar";
 import { TopBar } from "./components/TopBar";
 import { Tour, TourOffer } from "./components/Tour";
+import { Icon } from "./components/ui";
 import { countNewFeedback, fetchMyProfile } from "./lib/data";
+import { t, useLang } from "./lib/i18n";
 import { useToast } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import type { Profile } from "./lib/types";
@@ -26,6 +28,7 @@ export function App() {
     const [tour, setTour] = useState<"offer" | "on" | null>(null);
     const refreshFeedback = () => countNewFeedback().then(setNewFeedback).catch(() => {});
     const toast = useToast();
+    useLang(); // a language switch re-renders everything below
     // A refused sign-up (not @hitplay.games) comes back in the URL.
     const [authError] = useState(() => new URLSearchParams(location.search).get("error_description") ?? new URLSearchParams(location.hash.slice(1)).get("error_description"));
 
@@ -61,11 +64,11 @@ export function App() {
                 <Route path="/requests/:id" element={<RequestPage me={me} />} />
                 <Route path="/help" element={<Help onTour={() => setTour("on")} />} />
                 <Route path="/admin/feedback" element={<AdminFeedback me={me} onSeen={refreshFeedback} />} />
-                <Route path="*" element={<div className="page empty">Nothing here.</div>} />
+                <Route path="*" element={<div className="page empty">{t("Nothing here.")}</div>} />
             </Routes>
             <PackBar />
             <Feedback />
-            {toast && <div className="toast">{toast}</div>}
+            {toast && <div key={toast.id} className={`toast toast-${toast.tone}`} role="status">{toast.tone === "ok" ? Icon.check : toast.tone === "error" ? <b>!</b> : null}<span>{toast.text}</span></div>}
             {tour === "offer" && <TourOffer me={me} onStart={() => setTour("on")} onDismiss={endTour} />}
             {tour === "on" && <Tour me={me} onDone={endTour} />}
         </BrowserRouter>

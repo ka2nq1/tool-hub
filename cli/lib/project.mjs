@@ -65,12 +65,19 @@ function track(project, pkg, path, report) {
     const src = upstreamFile(pkg, path);
     const dest = join(project.dir, path);
     const existing = lock.files[path];
-    if (existing && existing.tool !== pkg.manifest.id) {
-        report.skipped.push(`${path} (belongs to ${existing.tool})`);
-        return;
-    }
     const srcHash = hashOf(src);
     const destHash = hashOf(dest);
+    if (existing && existing.tool !== pkg.manifest.id) {
+        // Tools never depend on each other, so two may ship the same file (the kit editor carries its
+        // effects). It stays with its owner — unless the owner dropped it or is gone, and nobody changed it here.
+        const free = (existing.orphan || !lock.tools[existing.tool]) && (destHash === existing.hash || destHash === srcHash);
+        if (!free) {
+            report.skipped.push(`${path} (belongs to ${existing.tool})`);
+            return;
+        }
+        delete lock.files[path];
+        return track(project, pkg, path, report);
+    }
     if (destHash !== null && destHash !== srcHash && !(existing && destHash === existing.hash)) {
         report.skipped.push(`${path} (exists with different content — not overwritten)`);
         if (!existing) lock.files[path] = { tool: pkg.manifest.id, hash: destHash, note: "pre-existing, differs from the tool" };
@@ -84,7 +91,7 @@ function track(project, pkg, path, report) {
 }
 
 /**
- * What a set of specs installs, with every dependency: { id → { pkg, modules: Set } }.
+ * What a set of specs installs, with the modules they need: { id → { pkg, modules: Set } }.
  * `moving` names tools allowed to change version (update); anything else installed stays put.
  */
 async function plan(project, specs, moving = new Set()) {
@@ -96,10 +103,8 @@ async function plan(project, specs, moving = new Set()) {
             const name = stack.pop();
             if (entry.modules.has(name)) continue;
             entry.modules.add(name);
-            for (const r of entry.pkg.manifest.modules[name].requires) {
-                if (r.startsWith("tool:")) queue.push(parseSpec(r.slice(5)));
-                else stack.push(r);
-            }
+            // Only modules of the same tool: tools are self-contained (old versions' `tool:` entries are ignored).
+            for (const r of entry.pkg.manifest.modules[name].requires) if (!r.startsWith("tool:")) stack.push(r);
         }
     };
     let changed = true;
@@ -116,7 +121,6 @@ async function plan(project, specs, moving = new Set()) {
                 const pkg = await loadPackage(spec.id, version);
                 entry = { pkg, modules: new Set(), fresh: !installed };
                 out.set(spec.id, entry);
-                for (const r of pkg.manifest.requires ?? []) queue.push(parseSpec(r));
                 const keep = (installed?.modules ?? []).filter((n) => pkg.manifest.modules[n]);
                 addModules(entry, keep);
                 if (!installed && !spec.modules) addModules(entry, expandModuleNames(pkg.manifest, ["*"]));
@@ -240,7 +244,8 @@ export async function cmdUpdate(project, ids) {
             } else if (state === "local") {
                 report["changed here"].push(`${path} (kept — toolhub push ${path} if the tool should have it)`);
             } else if (state === "gone-upstream") {
-                report["gone upstream"].push(`${path} (no longer in ${id}@${entry.pkg.manifest.version} — delete it if nothing uses it)`);
+                file.orphan = true;
+                report["gone upstream"].push(`${path} (no longer in ${id}@${entry.pkg.manifest.version} — delete it if nothing uses it; a tool that ships it takes it over on add)`);
             }
         }
     }
@@ -347,16 +352,6 @@ export function cmdDiverge(project, path, reason, on) {
 export async function cmdRemove(project, id) {
     const tool = project.lock.tools[id];
     if (!tool) throw new Error(`${id} is not installed`);
-    const dependents = [];
-    for (const other of Object.keys(project.lock.tools)) {
-        if (other === id) continue;
-        try {
-            const m = (await loadPackage(other, project.lock.tools[other].version)).manifest;
-            const needs = [...(m.requires ?? []), ...project.lock.tools[other].modules.flatMap((n) => m.modules[n]?.requires ?? []).filter((r) => r.startsWith("tool:")).map((r) => r.slice(5))];
-            if (needs.some((s) => parseSpec(s).id === id)) dependents.push(other);
-        } catch { /* not resolvable: does not block removal */ }
-    }
-    if (dependents.length) throw new Error(`${id} is needed by ${dependents.join(", ")}`);
     const report = { deleted: [], kept: [] };
     for (const [path, file] of Object.entries(project.lock.files)) {
         if (file.tool !== id) continue;

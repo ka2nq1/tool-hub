@@ -19,7 +19,7 @@ import { BASE, expand, loadSource } from "./manifest.mjs";
 import { localRoot as registryRoot } from "./registry.mjs";
 import { commitOf, copyFile, posix, repoDirOf, writeJson } from "./util.mjs";
 
-const META = ["id", "name", "version", "summary", "kind", "tags", "compat", "requires", "suggests", "next", "shortFamily", "push"];
+const META = ["id", "name", "version", "summary", "description", "i18n", "kind", "tags", "compat", "requires", "suggests", "next", "shortFamily", "push"];
 
 export function check(dir) {
     const source = loadSource(dir);

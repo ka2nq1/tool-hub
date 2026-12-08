@@ -34,10 +34,8 @@ export async function plan(specs: string[], load: (id: string, version: string |
             const name = stack.pop()!;
             if (entry.modules.has(name)) continue;
             entry.modules.add(name);
-            for (const r of entry.manifest.modules[name].requires) {
-                if (r.startsWith("tool:")) queue.push(parseSpec(r.slice(5)));
-                else stack.push(r);
-            }
+            // Same tool only: tools are self-contained (old versions' `tool:` entries are ignored).
+            for (const r of entry.manifest.modules[name].requires) if (!r.startsWith("tool:")) stack.push(r);
         }
     };
     let changed = true;
@@ -49,7 +47,6 @@ export async function plan(specs: string[], load: (id: string, version: string |
                 const manifest = await load(spec.id, spec.version);
                 entry = { manifest, modules: new Set() };
                 out.set(spec.id, entry);
-                for (const r of manifest.requires ?? []) queue.push(parseSpec(r));
                 if (!spec.modules) add(entry, expandModuleNames(manifest, ["*"]));
             }
             if (spec.modules) add(entry, expandModuleNames(entry.manifest, spec.modules));

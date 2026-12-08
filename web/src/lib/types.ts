@@ -6,8 +6,12 @@ export interface Profile { id: string; email: string; name: string | null; avata
 export interface ModuleInfo { summary?: string; group?: string; default?: boolean; requires: string[]; auto: string[]; files: string[]; scaffold: string[] }
 
 /** The resolved manifest `toolhub pack` writes (cli/lib/pack.mjs). */
+/** A tool's texts in one language (i18n/<lang>.json); anything missing falls back to the English manifest. */
+export interface ToolText { name?: string; summary?: string; description?: string }
+export interface ToolI18n extends ToolText { groups?: Record<string, string>; modules?: Record<string, string>; readme?: string }
+
 export interface Manifest {
-    id: string; name: string; version: string; summary: string; kind: Kind;
+    id: string; name: string; version: string; summary: string; kind: Kind; description?: string; i18n?: Record<string, ToolI18n>;
     tags?: string[]; compat?: Record<string, string>; requires?: string[]; suggests?: string[]; next?: string[];
     shortFamily?: string; modules: Record<string, ModuleInfo>;
     docs: { readme?: string; integration?: string; changelog?: string; extra?: string[] };
@@ -19,7 +23,7 @@ export interface ToolVersion {
 }
 
 export interface Tool {
-    id: string; name: string; summary: string; kind: Kind; tags: string[]; status: Status; verified: boolean;
+    id: string; name: string; summary: string; description: string | null; i18n: Record<string, ToolText>; kind: Kind; tags: string[]; status: Status; verified: boolean;
     owner_id: string; latest_version: string | null; likes_count: number; reviews_count: number; rating_avg: number | null;
     downloads_count: number; created_at: string; updated_at: string;
     owner?: Pick<Profile, "id" | "name" | "avatar_url" | "email">;
@@ -27,7 +31,7 @@ export interface Tool {
 }
 
 export interface Review {
-    id: number; tool_id: string; version: string; user_id: string; rating: number; body: string;
+    id: number; tool_id: string; version: string; user_id: string; body: string;
     author_reply: string | null; reply_by: string | null; replied_at: string | null; created_at: string;
     user?: Pick<Profile, "name" | "avatar_url">;
 }

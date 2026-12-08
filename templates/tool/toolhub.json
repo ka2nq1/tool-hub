@@ -3,10 +3,13 @@
     "id": "__ID__",
     "name": "__NAME__",
     "version": "0.1.0",
-    "summary": "TODO: one line — what it does and when you need it (shown on the catalog card)",
+    "summary": "TODO: one line \u2014 what it does and when you need it (shown on the catalog card)",
+    "description": "What it is, when to take it and what it is made of \u2014 a few sentences for the tool page (the README below it is folded).",
     "kind": "runtime",
     "tags": [],
-    "compat": { "three": ">=0.184" },
+    "compat": {
+        "three": ">=0.184"
+    },
     "next": [
         "TODO: the two or three lines a person (or Claude) must add to the game to make it work"
     ]

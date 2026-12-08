@@ -2,10 +2,11 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { initials, KIND_LABEL, KIND_TIP } from "../lib/format";
+import { t } from "../lib/i18n";
 import type { Status } from "../lib/types";
 
 export const Icon = {
-    search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B93A7" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
+    search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
     plus: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" /></svg>,
     check: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="m5 12 5 5 9-10" /></svg>,
     thumb: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7" /></svg>,
@@ -19,25 +20,20 @@ export function Avatar({ name, url, size }: { name?: string | null; url?: string
     return url ? <img className={cls} src={url} alt={name ?? ""} referrerPolicy="no-referrer" title={name ?? ""} /> : <span className={cls} title={name ?? ""}>{initials(name)}</span>;
 }
 
-export function Stars({ value }: { value: number }) {
-    const full = Math.round(value);
-    return <span className="stars">{"★".repeat(full)}<span style={{ color: "#3a4256" }}>{"★".repeat(5 - full)}</span></span>;
-}
-
 export function StatusBadge({ status, verified }: { status: Status; verified: boolean }) {
-    if (verified) return <span className="badge badge-verified" data-tip="Verified — checked by an admin: works, documented, has a demo.">{Icon.check} Verified</span>;
-    if (status === "experimental") return <span className="badge badge-experimental" data-tip="Experimental — works for its author; expect rough edges and breaking changes.">⚗ Experimental</span>;
-    if (status === "deprecated") return <span className="badge badge-deprecated" data-tip="Deprecated — kept for old playables; do not start new work with it.">Deprecated</span>;
-    return <span className="badge badge-stable" data-tip="Stable — used in real playables; breaking changes go through a major version.">Stable</span>;
+    if (verified) return <span className="badge badge-verified" data-tip={t("Verified — checked by an admin: works, documented, has a demo.")}>{Icon.check} {t("Verified")}</span>;
+    if (status === "experimental") return <span className="badge badge-experimental" data-tip={t("Experimental — works for its author; expect rough edges and breaking changes.")}>⚗ {t("Experimental")}</span>;
+    if (status === "deprecated") return <span className="badge badge-deprecated" data-tip={t("Deprecated — kept for old playables; do not start new work with it.")}>{t("Deprecated")}</span>;
+    return <span className="badge badge-stable" data-tip={t("Stable — used in real playables; breaking changes go through a major version.")}>{t("Stable")}</span>;
 }
 
 export function KindChip({ kind }: { kind: string }) {
-    return <span className="chip chip-accent" data-tip={KIND_TIP[kind]}>{KIND_LABEL[kind] ?? kind}</span>;
+    return <span className="chip chip-accent" data-tip={KIND_TIP[kind] && t(KIND_TIP[kind])}>{KIND_LABEL[kind] ? t(KIND_LABEL[kind]) : kind}</span>;
 }
 
 export function SizeChip({ kb }: { kb: number | null | undefined }) {
     if (kb == null) return null;
-    return <span className="chip" data-tip="What the default install adds to the playable's build (shipped src/ files, before minification).">+{kb} KB</span>;
+    return <span className="chip" data-tip={t("What the default install adds to the playable's build (shipped src/ files, before minification).")}>+{kb} KB</span>;
 }
 
 export function Markdown({ text, empty }: { text: string | null | undefined; empty: ReactNode }) {

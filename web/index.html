@@ -3,7 +3,12 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="dark light" />
         <title>ToolHub</title>
+        <script>
+            // Theme before first paint (lib/theme.ts keeps it in step afterwards).
+            try { var p = JSON.parse(localStorage.getItem("toolhub.theme") || '"auto"'); document.documentElement.dataset.theme = p === "auto" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : p; } catch (e) {}
+        </script>
         <link rel="icon" href="/logo.svg" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

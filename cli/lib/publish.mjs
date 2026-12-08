@@ -19,6 +19,9 @@ import { loadSource } from "./manifest.mjs";
 const TYPES = { ".json": "application/json", ".md": "text/markdown", ".ts": "text/plain", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".webm": "video/webm", ".mp4": "video/mp4", ".glb": "model/gltf-binary" };
 const typeOf = (p) => TYPES[extname(p).toLowerCase()] ?? "application/octet-stream";
 
+/** What the catalog card needs per language; module texts and the README stay in the version's manifest. */
+const cardI18n = (m) => Object.fromEntries(Object.entries(m.i18n ?? {}).map(([lang, tr]) => [lang, { name: tr.name, summary: tr.summary, description: tr.description }]));
+
 export async function publish(dir, { demo = true } = {}) {
     if (!isRemote()) throw new Error("publish needs the hub (cli/hub.json) and no TOOLHUB_LOCAL");
     const me = await session();
@@ -87,7 +90,11 @@ export async function publish(dir, { demo = true } = {}) {
     await rest(`tools?id=eq.${encodeURIComponent(id)}`, {
         method: "PATCH",
         prefer: "return=minimal",
-        body: { name: m.name, summary: m.summary, kind: m.kind, tags: m.tags ?? [], ...(newest ? { latest_version: version } : {}), updated_at: new Date().toISOString() },
+        body: {
+            name: m.name, summary: m.summary, kind: m.kind, tags: m.tags ?? [], updated_at: new Date().toISOString(),
+            // The catalog shows the newest version's texts; an older version published later does not overwrite them.
+            ...(newest ? { latest_version: version, description: m.description ?? null, i18n: cardI18n(m) } : {}),
+        },
     });
     writeFileSync(join(dest, FROM_HUB), new Date().toISOString());
     console.log(`published ${id}@${version} (${sizeKb} KB shipped by default)`);
