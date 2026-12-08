@@ -8,7 +8,8 @@
  * Authoring a tool (in its folder):
  *   toolhub create <id> [--dir <parent>]     new tool from the template (code, docs, demo)
  *   toolhub check [dir]                      manifest, files, docs, demo, preview
- *   toolhub publish [dir]                    this version → ToolHub (you own a new tool)
+ *   toolhub preview [dir]                    cover + loop for the catalog card, shot from the demo
+ *   toolhub publish [dir] [--no-demo]        this version (with its demo) → ToolHub; a new id is yours
  *   toolhub pack [dir] [--demo] [--force]    this version → local registry, to try it first
  *
  * The catalog:
@@ -37,6 +38,7 @@ import { fileURLToPath } from "node:url";
 import { check, pack } from "./lib/pack.mjs";
 import { cmdAdd, cmdDiverge, cmdPush, cmdRemove, cmdResolve, cmdStatus, cmdUpdate, openProject } from "./lib/project.mjs";
 import { isRemote, login, logout, rest as hubRest, session } from "./lib/hub.mjs";
+import { preview } from "./lib/preview.mjs";
 import { publish } from "./lib/publish.mjs";
 import { listPackages, loadPackage, registryRoot } from "./lib/registry.mjs";
 import { parseSpec } from "./lib/util.mjs";
@@ -148,7 +150,8 @@ try {
         case "create": cmdCreate(rest[0]); break;
         case "check": cmdCheck(rest[0] ?? "."); break;
         case "pack": pack(rest[0] ?? ".", { demo: flags.has("--demo"), force: flags.has("--force") }); break;
-        case "publish": await publish(rest[0] ?? "."); break;
+        case "publish": await publish(rest[0] ?? ".", { demo: !flags.has("--no-demo") }); break;
+        case "preview": await preview(rest[0] ?? "."); break;
         case "list": await cmdList([]); break;
         case "search": await cmdList(rest); break;
         case "info": await cmdInfo(rest[0]); break;

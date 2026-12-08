@@ -6,7 +6,7 @@ import { previewUrl } from "../lib/supabase";
 import type { Tool } from "../lib/types";
 import { Avatar, Icon, KindChip, SizeChip, StatusBadge } from "./ui";
 
-export function ToolCard({ tool, liked }: { tool: Tool; liked: boolean }) {
+export function ToolCard({ tool, liked, tour }: { tool: Tool; liked: boolean; tour?: boolean }) {
     const pack = usePack();
     const picked = !!pack[tool.id];
     const video = useRef<HTMLVideoElement>(null);
@@ -15,14 +15,14 @@ export function ToolCard({ tool, liked }: { tool: Tool; liked: boolean }) {
     const loop = v?.preview.find((p) => p.startsWith("loop."));
 
     return (
-        <Link to={`/t/${tool.id}`} className={`card tool-card${picked ? " selected" : ""}`}
+        <Link to={`/t/${tool.id}`} className={`card tool-card${picked ? " selected" : ""}`} data-tour={tour ? "card" : undefined}
             onMouseEnter={() => video.current?.play().catch(() => {})}
             onMouseLeave={() => { if (video.current) { video.current.pause(); video.current.currentTime = 0; } }}>
             <div className="preview">
                 {cover ? <img src={previewUrl(tool.id, v!.version, cover)} alt="" loading="lazy" /> : <div className="placeholder">{tool.id}</div>}
                 {loop && <video ref={video} src={previewUrl(tool.id, v!.version, loop)} muted loop playsInline preload="none" />}
                 <StatusBadge status={tool.status} verified={tool.verified} />
-                <button className={`pick${picked ? " on" : ""}`} data-tip={picked ? "Remove from the set" : "Add to a set — get several tools with one command or one ZIP"}
+                <button className={`pick${picked ? " on" : ""}`} data-tour={tour ? "pick" : undefined} data-tip={picked ? "Remove from the set" : "Add to a set — get several tools with one command or one ZIP"}
                     onClick={(e) => { e.preventDefault(); togglePick(tool.id); }}>{picked ? Icon.check : Icon.plus}</button>
             </div>
             <div className="body">

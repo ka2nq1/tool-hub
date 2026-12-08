@@ -68,7 +68,7 @@ export function Catalog({ me, mine }: { me: Profile; mine?: boolean }) {
     return (
         <div className="page">
             {mine && <div className="row" style={{ marginBottom: 18 }}><h2>My tools</h2><span className="muted">— tools you own. Maintainer rights are on each tool's page.</span></div>}
-            <div className="filters">
+            <div className="filters" data-tour="filters">
                 <select className="select" value={kind} onChange={(e) => setKind(e.target.value)} data-tip="Where the tool lives: in the game's build, only in development, in build scripts, or only for Claude Code.">
                     <option value="">Type: all</option>
                     {Object.entries(KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -101,7 +101,7 @@ export function Catalog({ me, mine }: { me: Profile; mine?: boolean }) {
                     <div style={{ marginTop: 12 }}><Link className="btn" to="/publish">How to publish a tool</Link></div>
                 </div>
             )}
-            <div className="grid">{shown.map((t) => <ToolCard key={t.id} tool={t} liked={likes.has(t.id)} />)}</div>
+            <div className="grid">{shown.map((t, i) => <ToolCard key={t.id} tool={t} liked={likes.has(t.id)} tour={i === 0} />)}</div>
         </div>
     );
 }

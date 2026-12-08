@@ -8,18 +8,18 @@
  *   4. refreshes the catalog card (name, summary, tags, latest version).
  */
 
-import { readFileSync, statSync, writeFileSync } from "node:fs";
-import { extname, join } from "node:path";
-import { isRemote, pool, rest, rpc, session, upload } from "./hub.mjs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { extname, join, relative } from "node:path";
+import { hubConfig, isRemote, pool, rest, rpc, session, upload } from "./hub.mjs";
 import { pack } from "./pack.mjs";
 import { cacheRoot, FROM_HUB, packagePaths, versionsOf } from "./registry.mjs";
-import { compareVersions, readJson } from "./util.mjs";
+import { compareVersions, posix, readJson, walk } from "./util.mjs";
 import { loadSource } from "./manifest.mjs";
 
-const TYPES = { ".json": "application/json", ".md": "text/markdown", ".ts": "text/plain", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/plain", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".webm": "video/webm", ".mp4": "video/mp4", ".glb": "model/gltf-binary" };
+const TYPES = { ".json": "application/json", ".md": "text/markdown", ".ts": "text/plain", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".webm": "video/webm", ".mp4": "video/mp4", ".glb": "model/gltf-binary" };
 const typeOf = (p) => TYPES[extname(p).toLowerCase()] ?? "application/octet-stream";
 
-export async function publish(dir) {
+export async function publish(dir, { demo = true } = {}) {
     if (!isRemote()) throw new Error("publish needs the hub (cli/hub.json) and no TOOLHUB_LOCAL");
     const me = await session();
     const { manifest: src } = loadSource(dir);
@@ -31,7 +31,7 @@ export async function publish(dir) {
     }
     if ((await versionsOf(id)).includes(version)) throw new Error(`${id}@${version} is already published — bump "version"`);
 
-    const dest = pack(dir, { force: true, into: cacheRoot() });
+    const dest = pack(dir, { force: true, into: cacheRoot(), demo: demo && !!src.demo });
     const m = readJson(join(dest, "toolhub.json"));
     if (!tool) {
         await rest("tools", { method: "POST", body: { id, name: m.name, summary: m.summary, kind: m.kind, tags: m.tags ?? [] }, prefer: "return=minimal" });
@@ -47,6 +47,16 @@ export async function publish(dir) {
     console.log(`\ruploaded ${paths.length}/${paths.length} files`);
     for (const name of m.preview ?? []) {
         await upload("previews", `${id}/${version}/${name}`, readFileSync(join(dest, "preview", name)), typeOf(name));
+    }
+
+    // The built demo goes to the private `demos` bucket; the demos workflow copies it to GitHub Pages.
+    let demoUrl = null;
+    const demoDir = join(dest, "demo");
+    if (existsSync(demoDir)) {
+        const files = walk(demoDir).map((f) => posix(relative(demoDir, f)));
+        await pool(files, 6, (p) => upload("demos", `${id}/${version}/${p}`, readFileSync(join(demoDir, p)), typeOf(p)));
+        demoUrl = `${hubConfig().demos}/${id}/${version}/index.html`;
+        console.log(`demo: ${files.length} files → ${demoUrl} (live within ~20 minutes)`);
     }
 
     // Size a playable pays: shipped files (src/) of the always-installed part and the default modules.
@@ -69,6 +79,7 @@ export async function publish(dir) {
             file_count: paths.length,
             size_kb: sizeKb,
             preview: m.preview ?? [],
+            demo_url: demoUrl,
             published_by: me.user_id,
         },
     });

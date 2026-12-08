@@ -25,6 +25,8 @@ const env = loadEnv([
 const API = `https://api.supabase.com/v1/projects/${env.SUPABASE_PROJECT_REF}`;
 const SITE = await pagesUrl(env);
 export const CLI_CALLBACK_PORT = 53682;
+// GitHub Pages of this repo, filled by .github/workflows/demos.yml.
+const DEMOS = "https://ka2nq1.github.io/tool-hub/demos";
 
 async function api(method, path, body) {
     const res = await fetch(`${API}${path}`, {
@@ -67,7 +69,7 @@ async function configureAuth() {
 }
 
 function writeCliConfig() {
-    const hub = { url: env.VITE_SUPABASE_URL, publishableKey: env.VITE_SUPABASE_PUBLISHABLE_KEY, site: SITE, callbackPort: CLI_CALLBACK_PORT };
+    const hub = { url: env.VITE_SUPABASE_URL, publishableKey: env.VITE_SUPABASE_PUBLISHABLE_KEY, site: SITE, callbackPort: CLI_CALLBACK_PORT, demos: DEMOS };
     console.log(`cli/hub.json${dryRun ? " (dry run)" : ""}`);
     if (!dryRun) writeFileSync(join(HUB_ROOT, "cli", "hub.json"), `${JSON.stringify(hub, null, 4)}\n`);
 }

@@ -16,7 +16,7 @@ export function Feedback() {
     };
     return (
         <>
-            <button className="btn fab" onClick={() => setOpen(true)} data-tip="Something broken or missing in ToolHub itself? Tell the admin.">{Icon.chat} Feedback</button>
+            <button className="btn fab" data-tour="feedback" onClick={() => setOpen(true)} data-tip="Something broken or missing in ToolHub itself? Tell the admin.">{Icon.chat} Feedback</button>
             {open && (
                 <Modal onClose={() => setOpen(false)}>
                     <h3>Feedback on ToolHub</h3>

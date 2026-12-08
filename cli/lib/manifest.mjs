@@ -82,8 +82,8 @@ export function expand({ root, manifest: m }) {
     for (const extra of m.docs.extra) if (!existsSync(resolve(root, extra))) errors.push(`docs.extra: ${extra} is missing`);
     if (m.demo && !existsSync(resolve(root, m.demo.dir))) errors.push(`demo.dir: ${m.demo.dir} is missing`);
     if (!m.demo) warnings.push("no demo — the catalog page will show only the preview and docs");
-    if (!existsSync(resolve(root, m.preview, "cover.webp")) && !existsSync(resolve(root, m.preview, "cover.png"))) {
-        warnings.push(`no ${m.preview}/cover.webp (or .png) — the catalog card will have no picture`);
+    if (!["webp", "png", "jpg"].some((ext) => existsSync(resolve(root, m.preview, `cover.${ext}`)))) {
+        warnings.push(`no ${m.preview}/cover.jpg (or .webp, .png) — the catalog card will have no picture; toolhub preview makes one`);
     }
 
     const files = [], scaffold = [];

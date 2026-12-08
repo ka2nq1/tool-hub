@@ -1,0 +1,47 @@
+# Publishes the tools' demos (built by `toolhub publish` into the private `demos` bucket) to this
+# repo's GitHub Pages: https://ka2nq1.github.io/tool-hub/demos/<tool>/<version>/
+# Another origin than the catalog, so a demo's code never runs next to a ToolHub session.
+#
+# Needs: Settings → Pages → Source: GitHub Actions; secrets SUPABASE_URL, SUPABASE_SECRET_KEY.
+name: Demos
+
+on:
+    schedule:
+        - cron: "*/20 * * * *"
+    workflow_dispatch:
+        inputs:
+            force:
+                description: Deploy even if nothing changed
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+    pages: write
+    id-token: write
+
+concurrency:
+    group: pages
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        environment:
+            name: github-pages
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - id: sync
+              run: node scripts/sync-demos.mjs site ${{ inputs.force && '--force' || '' }}
+              env:
+                  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+                  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+            - if: steps.sync.outputs.changed == 'true'
+              uses: actions/upload-pages-artifact@v3
+              with:
+                  path: site
+            - if: steps.sync.outputs.changed == 'true'
+              uses: actions/deploy-pages@v4

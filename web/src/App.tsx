@@ -4,12 +4,16 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Feedback } from "./components/Feedback";
 import { PackBar } from "./components/PackBar";
 import { TopBar } from "./components/TopBar";
+import { Tour, TourOffer } from "./components/Tour";
 import { countNewFeedback, fetchMyProfile } from "./lib/data";
 import { useToast } from "./lib/store";
 import { supabase } from "./lib/supabase";
 import type { Profile } from "./lib/types";
 import { AdminFeedback } from "./pages/AdminFeedback";
 import { Catalog } from "./pages/Catalog";
+import { Help } from "./pages/Help";
+import { RequestPage } from "./pages/RequestPage";
+import { Requests } from "./pages/Requests";
 import { Login } from "./pages/Login";
 import { PackPage } from "./pages/PackPage";
 import { Publish } from "./pages/Publish";
@@ -19,6 +23,7 @@ export function App() {
     const [session, setSession] = useState<Session | null | undefined>(undefined);
     const [me, setMe] = useState<Profile | null>(null);
     const [newFeedback, setNewFeedback] = useState(0);
+    const [tour, setTour] = useState<"offer" | "on" | null>(null);
     const refreshFeedback = () => countNewFeedback().then(setNewFeedback).catch(() => {});
     const toast = useToast();
     // A refused sign-up (not @hitplay.games) comes back in the URL.
@@ -31,6 +36,13 @@ export function App() {
     }, []);
     useEffect(() => { if (session) fetchMyProfile().then(setMe); else setMe(null); }, [session?.user.id]);
     useEffect(() => { if (me?.role === "admin") refreshFeedback(); }, [me?.id]);
+    // Offered once, a moment after the first visit; never forced.
+    useEffect(() => {
+        if (!me || me.onboarding?.tour) return;
+        const t = setTimeout(() => setTour((v) => v ?? "offer"), 1500);
+        return () => clearTimeout(t);
+    }, [me?.id]);
+    const endTour = () => { setTour(null); if (me) setMe({ ...me, onboarding: { ...me.onboarding, tour: "seen" } }); };
 
     if (session === undefined) return null;
     if (!session) return <Login error={authError} />;
@@ -38,19 +50,24 @@ export function App() {
 
     return (
         <BrowserRouter>
-            <TopBar me={me} newFeedback={newFeedback} />
+            <TopBar me={me} newFeedback={newFeedback} onTour={() => setTour("on")} />
             <Routes>
                 <Route path="/" element={<Catalog me={me} />} />
                 <Route path="/mine" element={<Catalog me={me} mine />} />
                 <Route path="/t/:id" element={<ToolPage me={me} />} />
                 <Route path="/p/:id" element={<PackPage />} />
                 <Route path="/publish" element={<Publish />} />
+                <Route path="/requests" element={<Requests />} />
+                <Route path="/requests/:id" element={<RequestPage me={me} />} />
+                <Route path="/help" element={<Help onTour={() => setTour("on")} />} />
                 <Route path="/admin/feedback" element={<AdminFeedback me={me} onSeen={refreshFeedback} />} />
                 <Route path="*" element={<div className="page empty">Nothing here.</div>} />
             </Routes>
             <PackBar />
             <Feedback />
             {toast && <div className="toast">{toast}</div>}
+            {tour === "offer" && <TourOffer me={me} onStart={() => setTour("on")} onDismiss={endTour} />}
+            {tour === "on" && <Tour me={me} onDone={endTour} />}
         </BrowserRouter>
     );
 }

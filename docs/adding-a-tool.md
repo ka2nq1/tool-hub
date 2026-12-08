@@ -58,11 +58,12 @@ defineDemo({
 
 ## 4. Превʼю
 
-У `demo/preview/`:
-- `cover.webp`: 960×600, до 300 КБ;
-- `loop.webm`: до 4 с, до 3 МБ, без звуку.
+```
+toolhub preview          # збирає демо, відкриває в Chrome з ?embed=1, знімає demo/preview/cover.jpg і loop.webm
+```
 
-Знімай з `?embed=1`. Автозйомку (`toolhub preview`) додамо на етапі каталогу.
+Потрібен Google Chrome і `npm install` у `~/projects/tool-hub` (ставить `playwright-core`).
+Можна й руками: `cover.jpg`/`.webp`/`.png` 960×600 до 300 КБ, `loop.webm` до 4 с і 3 МБ, без звуку.
 
 ## 5. INTEGRATION.md — найважливіший файл
 
@@ -75,10 +76,10 @@ defineDemo({
 
 ```
 toolhub check            # маніфест, файли, документація, демо, превʼю, TODO
-toolhub pack --demo      # версія → реєстр, разом із зібраним демо
+toolhub publish          # версія → ToolHub разом із зібраним демо (демо зʼявиться за ~20 хвилин)
 ```
 
-Запакована версія незмінна. Виправлення означає нову версію в `toolhub.json` і запис у `CHANGELOG.md`.
+Опублікована версія незмінна. Виправлення означає нову версію в `toolhub.json` і запис у `CHANGELOG.md`.
 Якщо версія вимагає змін у плеєблах, вона **breaking**: опиши, що зробити, і підніми major
 (або minor, поки версія нижче 1.0).
 
@@ -91,7 +92,7 @@ toolhub add pulse-ring
 ```
 
 Знайшов баг під час інтеграції? Виправ у плеєблі, потім виконай `toolhub push src/tools/pulse-ring/index.ts`:
-файл повернеться в папку інструмента. Далі підніми версію, `toolhub pack`, `toolhub update`.
+файл повернеться в папку інструмента. Далі підніми версію, `toolhub publish`, у плеєблі `toolhub update`.
 
 ## Інструмент з кількох частин
 

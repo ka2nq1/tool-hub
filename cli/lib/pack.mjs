@@ -26,6 +26,16 @@ export function check(dir) {
     return { source, ...expand(source) };
 }
 
+/** Runs the demo's build and returns the folder with its index.html. */
+export function buildDemo(root, m) {
+    const cwd = resolve(root, m.demo.dir);
+    console.log(`building the demo: ${m.demo.build} (in ${cwd})`);
+    execSync(m.demo.build, { cwd, stdio: "inherit", env: { ...process.env, ...(m.demo.env ?? {}) } });
+    const out = resolve(cwd, m.demo.out);
+    if (!existsSync(join(out, "index.html"))) throw new Error(`the demo build left no ${m.demo.out}/index.html`);
+    return out;
+}
+
 export function pack(dir, { demo = false, force = false, into = registryRoot() } = {}) {
     const { source, errors, warnings, files, scaffold } = check(dir);
     const { root, manifest: m } = source;
@@ -79,12 +89,7 @@ export function pack(dir, { demo = false, force = false, into = registryRoot() }
 
     let demoState = m.demo ? "not built (pack --demo)" : "none";
     if (m.demo && demo) {
-        const cwd = resolve(root, m.demo.dir);
-        console.log(`building the demo: ${m.demo.build} (in ${cwd})`);
-        execSync(m.demo.build, { cwd, stdio: "inherit", env: { ...process.env, ...(m.demo.env ?? {}) } });
-        const out = resolve(cwd, m.demo.out);
-        if (!existsSync(join(out, "index.html"))) throw new Error(`the demo build left no ${m.demo.out}/index.html`);
-        cpSync(out, join(dest, "demo"), { recursive: true });
+        cpSync(buildDemo(root, m), join(dest, "demo"), { recursive: true });
         demoState = "built";
     }
 

@@ -124,3 +124,62 @@ export async function countNewFeedback(): Promise<number> {
 export async function setFeedbackStatus(id: number, status: FeedbackRow["status"]) {
     must(await supabase.from("platform_feedback").update({ status }).eq("id", id));
 }
+
+// ─── Requests board ───
+
+export type RequestStatus = "open" | "taken" | "done" | "rejected";
+export interface RequestRow {
+    id: number; title: string; body: string; status: RequestStatus; votes_count: number; created_at: string;
+    author_id: string; taken_by: string | null; tool_id: string | null;
+    author: { name: string | null; avatar_url: string | null } | null;
+    taker: { name: string | null; avatar_url: string | null } | null;
+    comments: { count: number }[];
+}
+export interface RequestComment { id: number; body: string; created_at: string; user_id: string; user: { name: string | null; avatar_url: string | null } | null }
+
+const REQUEST_SELECT = "*, author:profiles!requests_author_id_fkey(name,avatar_url), taker:profiles!requests_taken_by_fkey(name,avatar_url), comments:request_comments(count)";
+
+export async function fetchRequests(): Promise<RequestRow[]> {
+    return must(await supabase.from("requests").select(REQUEST_SELECT)) as RequestRow[];
+}
+
+export async function fetchRequest(id: number): Promise<RequestRow | null> {
+    return must(await supabase.from("requests").select(REQUEST_SELECT).eq("id", id).maybeSingle()) as RequestRow | null;
+}
+
+export async function myVotes(): Promise<Set<number>> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const rows = must(await supabase.from("request_votes").select("request_id").eq("user_id", user!.id)) as { request_id: number }[];
+    return new Set(rows.map((r) => r.request_id));
+}
+
+export async function setVote(request: number, on: boolean) {
+    if (on) must(await supabase.from("request_votes").insert({ request_id: request }));
+    else {
+        const { data: { user } } = await supabase.auth.getUser();
+        must(await supabase.from("request_votes").delete().eq("request_id", request).eq("user_id", user!.id));
+    }
+}
+
+export async function createRequest(title: string, body: string): Promise<number> {
+    const row = must(await supabase.from("requests").insert({ title, body }).select("id").single()) as { id: number };
+    await setVote(row.id, true); // the author wants it too
+    return row.id;
+}
+
+export async function setRequestStatus(request: number, next: RequestStatus | "open", tool?: string | null) {
+    must(await supabase.rpc("set_request_status", { request, next, tool: tool ?? null }));
+}
+
+export async function fetchComments(request: number): Promise<RequestComment[]> {
+    return must(await supabase.from("request_comments").select("*, user:profiles!request_comments_user_id_fkey(name,avatar_url)").eq("request_id", request).order("created_at")) as RequestComment[];
+}
+
+export async function addComment(request: number, body: string) {
+    must(await supabase.from("request_comments").insert({ request_id: request, body }));
+}
+
+export async function saveOnboarding(onboarding: Record<string, unknown>) {
+    const { data: { user } } = await supabase.auth.getUser();
+    must(await supabase.from("profiles").update({ onboarding }).eq("id", user!.id));
+}

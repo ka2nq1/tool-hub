@@ -93,8 +93,8 @@ function Demo({ tool, version }: { tool: Tool; version?: ToolVersion }) {
         return (
             <div className="card demo">
                 <span className="badge badge-deprecated live"><span className="dot" /> Live demo</span>
-                {/* Another origin + sandbox: a colleague's demo code cannot reach the catalog's session. */}
-                <iframe src={version.demo_url} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title={`${tool.name} demo`} />
+                {/* Another origin (GitHub Pages): allow-same-origin gives the demo its own origin, never the catalog's. */}
+                <iframe src={version.demo_url} sandbox="allow-scripts allow-same-origin allow-pointer-lock" allow="fullscreen" title={`${tool.name} demo`} />
             </div>
         );
     }
