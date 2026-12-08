@@ -117,17 +117,14 @@ h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
 .grow { flex: 1; }
 .kbd { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; }
 
-/* Tooltip: data-tip on any element; appears after a short hover, never on its own. */
-[data-tip] { position: relative; }
-[data-tip]:hover::after {
-    content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
-    width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; z-index: 50;
+/* Tooltip: data-tip on any element; components/Tooltip.tsx shows it after a short hover, fixed above the page. */
+.tip {
+    position: fixed; top: 0; left: 0; z-index: 1000; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px;
     background: var(--tip-bg); border: 1px solid var(--border); color: var(--text);
     font-size: 12px; line-height: 16px; font-weight: 400; white-space: normal; text-align: left;
-    box-shadow: 0 8px 24px var(--shadow); pointer-events: none;
-    animation: tip-in .15s ease .45s both;
+    box-shadow: 0 8px 24px var(--shadow); pointer-events: none; animation: tip-in .15s ease both;
 }
-@keyframes tip-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ─── Layout ─── */
 .topbar {
@@ -157,16 +154,13 @@ h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
 /* ─── Catalog ─── */
 .filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-.tool-card { display: flex; flex-direction: column; transition: border-color .15s; }
+.tool-card { overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s; }
 .tool-card:hover { border-color: var(--hover-border); }
 .tool-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .preview { position: relative; aspect-ratio: 16 / 7; background: var(--preview-bg); overflow: hidden; }
 .preview img, .preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .preview .placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-family: var(--mono); font-size: 13px; }
 .preview .badge { position: absolute; left: 12px; top: 12px; }
-/* The card does not clip (its tooltips must spill out), so the preview rounds its own top corners. */
-.tool-card .preview { overflow: visible; border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; }
-.tool-card .preview img, .tool-card .preview video, .tool-card .preview .placeholder { border-radius: inherit; }
 .pick { position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
     background: rgba(11,13,18,.6); display: grid; place-items: center; cursor: pointer; color: #fff; }
 .pick.on { background: var(--accent); border-color: var(--accent); }
@@ -187,7 +181,9 @@ h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
 .crumbs a:hover { color: var(--text); }
 .tool-head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-.demo { position: relative; aspect-ratio: 16 / 10; overflow: hidden; }
+.hero-main { min-width: 0; }
+.hero-side { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow-y: auto; border-radius: var(--radius-lg); }
+.demo { position: relative; aspect-ratio: 16 / 7; max-height: 340px; width: 100%; overflow: hidden; }
 .demo-open { position: absolute; right: 14px; bottom: 14px; z-index: 2; gap: 8px; }
 .demo-open .btn { box-shadow: 0 6px 20px var(--shadow); }
 
@@ -209,14 +205,17 @@ h3 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
     .lab-frame { height: 70vh; }
 }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block; }
-.install { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.install { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .cmd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
     font-family: var(--mono); font-size: 13px; word-break: break-all; }
 .cmd span { flex: 1; min-width: 0; }
 /* Code that must keep its lines (JSON, folder trees): scrolls sideways instead of leaving its box. */
 pre.cmd { display: block; white-space: pre; word-break: normal; overflow-x: auto; max-width: 100%; }
 pre.cmd span { display: block; width: max-content; }
-.cmd.prompt { white-space: pre-wrap; word-break: normal; font-size: 12px; line-height: 17px; max-height: 150px; overflow: auto; align-items: flex-start; }
+.cmd.prompt { white-space: pre-wrap; word-break: normal; font-size: 12px; line-height: 17px; max-height: 73px; overflow: hidden; align-items: flex-start; cursor: pointer;
+    -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent); mask-image: linear-gradient(to bottom, #000 45%, transparent); }
+.cmd.prompt.full { max-height: none; cursor: auto; -webkit-mask-image: none; mask-image: none; }
+.fold > summary { cursor: pointer; }
 .by-hand summary { cursor: pointer; }
 .setting { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
 .keycap { min-width: 44px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); border-bottom-width: 3px;
@@ -237,7 +236,7 @@ pre.cmd span { display: block; width: max-content; }
 .modules label { display: flex; gap: 8px; align-items: flex-start; padding: 4px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .modules label:hover { background: var(--surface-alt); }
 .modules input { accent-color: var(--accent); margin-top: 3px; }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 28px 0 20px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin: 20px 0 20px; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; color: var(--muted); cursor: pointer; font-weight: 500; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 .markdown { max-width: 900px; line-height: 22px; overflow-wrap: break-word; min-width: 0; }
@@ -283,4 +282,4 @@ pre.cmd span { display: block; width: max-content; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
 .login { min-height: 100vh; display: grid; place-items: center; background: radial-gradient(60% 50% at 50% 30%, var(--login-glow) 0%, var(--bg) 70%); }
 .login .card { width: 400px; padding: 36px; display: flex; flex-direction: column; gap: 18px; align-items: center; text-align: center; }
-@media (max-width: 1100px) { .hero { grid-template-columns: 1fr; } .reviews { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .hero { grid-template-columns: 1fr; } .hero-side { position: static; max-height: none; order: -1; } .reviews { grid-template-columns: 1fr; } }

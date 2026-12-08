@@ -64,9 +64,8 @@ export function ToolPage({ me }: { me: Profile }) {
                 {(editor || me.role === "admin") && <OwnerControls tool={tool} me={me} editor={editor} onChange={reload} />}
             </div>
             <div className="hero">
-                <Demo tool={tool} version={current} />
-                <Install tool={tool} versions={versions} version={version} setVersion={setVersion} current={current} />
-            </div>
+                <div className="hero-main">
+            <Demo tool={tool} version={current} />
 
             <div className="tabs">
                 {([["overview", t("Overview")], ["integration", t("Integration (Claude Code)")], ["reviews", `${t("Reviews")} (${tool.reviews_count})`], ["versions", t("Versions & Changelog")], ["used", t("Used in")]] as [Tab, string][]).map(([key, label]) => (
@@ -83,6 +82,11 @@ export function ToolPage({ me }: { me: Profile }) {
             {tab === "reviews" && <Reviews tool={tool} me={me} versions={versions.map((v) => v.version)} canReply={editor} onChange={reload} />}
             {tab === "versions" && <Versions versions={versions} />}
             {tab === "used" && <UsedIn id={tool.id} />}
+                </div>
+                <aside className="hero-side">
+                    <Install tool={tool} versions={versions} version={version} setVersion={setVersion} current={current} />
+                </aside>
+            </div>
         </div>
     );
 }
@@ -134,6 +138,7 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [busy, setBusy] = useState<string | null>(null);
     const [settings, setSettings] = useState<Record<string, string>>({});
+    const [full, setFull] = useState(false);
     const pack = usePack();
     useEffect(() => { if (m) setSelected(new Set(named.filter((n) => m.modules[n].default))); }, [m, named]);
     useEffect(() => { setSettings(Object.fromEntries(Object.entries(m?.settings ?? {}).map(([k, s]) => [k, s.default]))); }, [m]);
@@ -158,17 +163,17 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
             <b>{t("Install")}</b>
             {Object.entries(m.settings ?? {}).map(([name, s]) => (
                 <div key={name} className="setting">
-                    <div className="grow">
-                        <div className="caption" style={{ color: "var(--text)" }}>{tr?.settings?.[name] || s.label}</div>
-                        {s.type === "key" && <div className="caption">{t("Pick before installing; the playable keeps it in its own file and can change it later.")}</div>}
-                    </div>
+                    <div className="grow caption" style={{ color: "var(--text)" }} data-tip={s.type === "key" ? t("Pick before installing; the playable keeps it in its own file and can change it later.") : undefined}>{tr?.settings?.[name] || s.label}</div>
                     {s.type === "key"
                         ? <KeyPicker value={settings[name] ?? s.default} fallback={s.default} onChange={(v) => setSettings({ ...settings, [name]: v })} />
                         : <input className="input" style={{ width: 140 }} value={settings[name] ?? s.default} onChange={(e) => setSettings({ ...settings, [name]: e.target.value })} />}
                 </div>
             ))}
-            <div className="caption">{t("Prompt for Claude Code — paste it into Claude Code in the playable: it installs, integrates, adapts and checks everything")}</div>
-            <div className="cmd prompt"><span>{prompt}</span></div>
+            <div className="row">
+                <span className="caption grow" data-tip={t("Prompt for Claude Code — paste it into Claude Code in the playable: it installs, integrates, adapts and checks everything")}>{t("Prompt for Claude Code")}</span>
+                <button className="btn btn-ghost btn-sm" onClick={() => setFull(!full)}>{full ? t("Collapse") : t("Show all")}</button>
+            </div>
+            <div className={`cmd prompt${full ? " full" : ""}`} onClick={() => !full && setFull(true)}><span>{prompt}</span></div>
             <button className="btn btn-primary" onClick={() => copy(prompt)}>{Icon.copy} {t("Copy prompt")}</button>
             <button className="btn" onClick={() => togglePick(m.id, spec)}>{pack[m.id] === spec ? `✓ ${t("In the set")}` : t("Add to a set")}</button>
             <details className="by-hand">
@@ -178,9 +183,9 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
                 <button className="btn" style={{ width: "100%", marginTop: 8 }} disabled={!!busy} onClick={zip}>{Icon.download} {busy ?? t("Download .zip")}</button>
             </details>
             {named.length > 0 && (
-                <div>
-                    <div className="row" style={{ marginBottom: 6 }}>
-                        <b className="grow" data-tip={t("Take only the parts you need. Parts they depend on come along by themselves.")}>{t("Parts")}</b>
+                <details className="fold">
+                    <summary className="caption" data-tip={t("Take only the parts you need. Parts they depend on come along by themselves.")}>{t("Parts")} · {t("{n} of {total}", { n: String(named.filter((n) => selected.has(n)).length), total: String(named.length) })}</summary>
+                    <div className="row" style={{ margin: "6px 0", justifyContent: "flex-end" }}>
                         <button className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set(named))}>{t("All")}</button>
                         <button className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>{t("None")}</button>
                     </div>
@@ -197,19 +202,18 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
                             </div>
                         ))}
                     </div>
-                </div>
+                </details>
             )}
             <div className="row">
-                <span className="grow">{t("Version")}</span>
+                <span className="grow caption">{t("Version")}</span>
                 <select className="select" value={version} onChange={(e) => setVersion(e.target.value)}>
                     {versions.map((v, i) => <option key={v.version} value={v.version}>v{v.version}{i === 0 ? ` (${t("latest")})` : ""}</option>)}
                 </select>
             </div>
             {m.compat && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <b>{t("Compatibility")}</b>
-                    {Object.entries(m.compat ?? {}).map(([k, v]) => <span key={k} className="row caption" style={{ color: "var(--text)" }}><span style={{ color: "var(--success)" }}>{Icon.check}</span>{k} {v}</span>)}
-                    {m.suggests?.length ? <span className="caption">{t("goes well with {list}", { list: m.suggests.join(", ") })}</span> : null}
+                <div className="row caption" style={{ flexWrap: "wrap", gap: "4px 12px" }} data-tip={t("Compatibility")}>
+                    {Object.entries(m.compat ?? {}).map(([k, v]) => <span key={k} className="row" style={{ gap: 4, color: "var(--text)" }}><span style={{ color: "var(--success)" }}>{Icon.check}</span>{k} {v}</span>)}
+                    {m.suggests?.length ? <span>{t("goes well with {list}", { list: m.suggests.join(", ") })}</span> : null}
                 </div>
             )}
             <Maintainers tool={tool} />
@@ -229,8 +233,9 @@ function Maintainers({ tool }: { tool: Tool }) {
         try { await addMaintainer(tool.id, email); setEmail(""); setList(await fetchMaintainers(tool.id)); toast(t("Maintainer added"), "ok"); } catch (e) { toastError(e); }
     };
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <b data-tip={t("Who can publish new versions: the owner and the maintainers the owner adds.")}>{t("Maintainers")}</b>
+        <details className="fold">
+            <summary className="caption" data-tip={t("Who can publish new versions: the owner and the maintainers the owner adds.")}>{t("Maintainers")} · {list.length + 1}</summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
             <span className="row caption" style={{ color: "var(--text)" }}><Avatar name={tool.owner?.name} url={tool.owner?.avatar_url} />{tool.owner?.name} <span className="muted">{t("owner")}</span></span>
             {list.map((m) => (
                 <span key={m.user_id} className="row caption" style={{ color: "var(--text)" }}>
@@ -244,7 +249,8 @@ function Maintainers({ tool }: { tool: Tool }) {
                     <button className="btn" disabled={!email.includes("@")} onClick={add}>{t("Add")}</button>
                 </div>
             )}
-        </div>
+            </div>
+        </details>
     );
 }
 
