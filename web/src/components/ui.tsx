@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { initials, KIND_LABEL, KIND_TIP } from "../lib/format";
 import { t } from "../lib/i18n";
 import type { Status } from "../lib/types";
@@ -42,11 +43,13 @@ export function Markdown({ text, empty }: { text: string | null | undefined; emp
     return <div className="markdown" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/** Rendered into <body>: an ancestor with a filter or transform (the top bar's blur) would otherwise pin `position: fixed` to itself. */
 export function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-    return (
+    return createPortal(
         <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
             <div className="card modal">{children}</div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 
