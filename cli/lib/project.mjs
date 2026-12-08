@@ -17,11 +17,11 @@
  */
 
 import { existsSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, normalize } from "node:path";
 import { BASE } from "./manifest.mjs";
 import { isRemote, rest } from "./hub.mjs";
 import { expandModuleNames, loadPackage } from "./registry.mjs";
-import { copyFile, hashOf, parseSpec, print, readJson, writeJson } from "./util.mjs";
+import { copyFile, hashOf, parseSpec, posix, print, readJson, repoDirOf, writeJson } from "./util.mjs";
 
 const LOCK = ".toolhub.json";
 
@@ -222,7 +222,7 @@ export async function cmdUpdate(project, ids) {
     const names = ids.length ? ids : Object.keys(project.lock.tools);
     for (const id of names) if (!project.lock.tools[id]) throw new Error(`${id} is not installed`);
     const entries = await plan(project, names.map((id) => ({ id, version: null, modules: null })), new Set(names));
-    const report = { tools: [], copied: [], scaffolded: [], skipped: [], "gone upstream": [] };
+    const report = { tools: [], copied: [], scaffolded: [], skipped: [], "changed here": [], "gone upstream": [] };
     for (const [id, entry] of entries) {
         if (!names.includes(id)) continue;
         for (const [path, file] of Object.entries(project.lock.files)) {
@@ -234,8 +234,10 @@ export async function cmdUpdate(project, ids) {
                 report.copied.push(path);
             } else if (state === "in-sync") {
                 file.hash = hashOf(upstreamFile(entry.pkg, path));
-            } else if (state === "conflict" || state === "local") {
-                report.skipped.push(`${path} (${state} — merge by hand, then toolhub resolve)`);
+            } else if (state === "conflict") {
+                report.skipped.push(`${path} (conflict: changed here and in the tool — merge by hand, then toolhub resolve)`);
+            } else if (state === "local") {
+                report["changed here"].push(`${path} (kept — toolhub push ${path} if the tool should have it)`);
             } else if (state === "gone-upstream") {
                 report["gone upstream"].push(`${path} (no longer in ${id}@${entry.pkg.manifest.version} — delete it if nothing uses it)`);
             }
@@ -357,4 +359,63 @@ export async function cmdRemove(project, id) {
     project.save();
     print(report, project.dryRun);
     console.log("Scaffolded files belong to the project and were left alone.");
+}
+
+/**
+ * Takes over a playable installed with playable-kit's scripts/kit.mjs: every file `.kit.json` tracks
+ * is matched to the tool and module that publish it now (through the packages' `origin` maps), and
+ * keeps its base hash — so a file changed in the playable still reads `local`, and `update` will not
+ * overwrite it. Copies nothing; afterwards `toolhub status` / `update` work as after `add`.
+ */
+export async function cmdAdopt(project, { removeKit = false } = {}) {
+    const kitFile = join(project.dir, ".kit.json");
+    if (!existsSync(kitFile)) throw new Error("no .kit.json here — nothing to adopt");
+    const kit = readJson(kitFile);
+
+    // Kit paths are repo-relative ("vfx-lab/src/vfx/…"), whoever's machine wrote them; so are the
+    // packages' sources once their folder inside the repo (source.repoDir) is known.
+    const { listPackages } = await import("./registry.mjs");
+    const byKitPath = new Map(); // repo-relative source path → { pkg, path, module }
+    for (const { id } of await listPackages()) {
+        const pkg = await loadPackage(id);
+        const m = pkg.manifest;
+        if (!m.source?.path || !m.origin) continue;
+        const repoDir = m.source.repoDir ?? (existsSync(m.source.path) ? repoDirOf(m.source.path) : null) ?? basename(m.source.path);
+        const moduleOf = {};
+        for (const [name, mod] of Object.entries(m.modules)) for (const p of mod.files) moduleOf[p] = name;
+        for (const [path, from] of Object.entries(m.origin)) {
+            const kitRel = posix(normalize(join(repoDir, from)));
+            if (!kitRel.startsWith("..")) byKitPath.set(kitRel, { pkg, path, module: moduleOf[path] ?? BASE });
+        }
+    }
+
+    const report = { adopted: [], "elsewhere in the playable": [], "not in ToolHub": [], "already tracked": [] };
+    const entries = new Map();
+    for (const [path, file] of Object.entries(kit.files ?? {})) {
+        const hit = byKitPath.get(file.from);
+        if (!hit) { report["not in ToolHub"].push(`${path} ← ${file.from}`); continue; }
+        if (hit.path !== path) { report["elsewhere in the playable"].push(`${path} (ToolHub puts it at ${hit.path})`); continue; }
+        if (project.lock.files[path]) { report["already tracked"].push(path); continue; }
+        const id = hit.pkg.manifest.id;
+        const entry = entries.get(id) ?? { pkg: hit.pkg, modules: new Set(project.lock.tools[id]?.modules ?? []) };
+        if (hit.module !== BASE) entry.modules.add(hit.module);
+        entries.set(id, entry);
+        project.lock.files[path] = { tool: id, hash: file.hash, ...(file.divergent ? { divergent: file.divergent } : {}), ...(file.note ? { note: file.note } : {}) };
+        report.adopted.push(`${path}  (${id}${hit.module ? ` ${hit.module}` : ""})`);
+    }
+    for (const [id, entry] of entries) {
+        project.lock.tools[id] = { version: entry.pkg.manifest.version, modules: [...entry.modules].sort() };
+        writeDocsAndRule(project, entry);
+    }
+    project.save();
+    const counts = Object.entries(report).filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.length}`).join(", ");
+    for (const [key, list] of Object.entries(report)) {
+        if (!list.length || key === "adopted") continue;
+        console.log(`${key}:`);
+        for (const item of list) console.log(`  ${item}`);
+    }
+    console.log(`\n${counts}`);
+    console.log(`tools: ${[...entries].map(([id, e]) => `${id}@${e.pkg.manifest.version}${e.modules.size ? ` (${[...e.modules].join(", ")})` : ""}`).join(", ") || "—"}`);
+    if (removeKit && !project.dryRun) { rmSync(kitFile); console.log(".kit.json removed"); }
+    else console.log("Next: toolhub status, then toolhub update. .kit.json is left in place (--remove-kit drops it).");
 }

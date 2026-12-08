@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { execSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 export const IGNORED = new Set([".DS_Store", "node_modules", ".git"]);
 
@@ -42,6 +42,16 @@ export function writeJson(file, value) {
 export function commitOf(dir) {
     try {
         return execSync("git rev-parse --short HEAD", { cwd: dir, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    } catch {
+        return null;
+    }
+}
+
+/** The folder's path inside its git repository ("vfx-lab"), or null outside one. */
+export function repoDirOf(dir) {
+    try {
+        const top = execSync("git rev-parse --show-toplevel", { cwd: dir, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+        return posix(relative(top, dir));
     } catch {
         return null;
     }

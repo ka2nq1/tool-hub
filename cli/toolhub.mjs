@@ -24,6 +24,7 @@
  *   toolhub resolve <file…>                  after merging a conflict by hand
  *   toolhub diverge <file> <reason…> | undiverge <file>
  *   toolhub remove <id>
+ *   toolhub adopt [--remove-kit]             take over a playable installed with playable-kit (.kit.json)
  *   --dry-run on anything that writes
  *
  * Module selection: `vfx-lab` = its default modules; `vfx-lab=lab,firepit,sky` = exactly those
@@ -36,7 +37,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, wr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { check, pack } from "./lib/pack.mjs";
-import { cmdAdd, cmdDiverge, cmdPush, cmdRemove, cmdResolve, cmdStatus, cmdUpdate, openProject } from "./lib/project.mjs";
+import { cmdAdd, cmdAdopt, cmdDiverge, cmdPush, cmdRemove, cmdResolve, cmdStatus, cmdUpdate, openProject } from "./lib/project.mjs";
 import { isRemote, login, logout, rest as hubRest, session } from "./lib/hub.mjs";
 import { preview } from "./lib/preview.mjs";
 import { publish } from "./lib/publish.mjs";
@@ -163,6 +164,7 @@ try {
         case "diverge": cmdDiverge(project(), rest[0], rest.slice(1).join(" "), true); break;
         case "undiverge": cmdDiverge(project(), rest[0], "", false); break;
         case "remove": await cmdRemove(project(), rest[0]); break;
+        case "adopt": await cmdAdopt(project(), { removeKit: flags.has("--remove-kit") }); break;
         default:
             console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0].replace(/^#!.*\n\/\*\*\n/, "").replace(/^ \* ?/gm, ""));
             if (command && command !== "help") process.exitCode = 1;

@@ -17,7 +17,7 @@ import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { BASE, expand, loadSource } from "./manifest.mjs";
 import { localRoot as registryRoot } from "./registry.mjs";
-import { commitOf, copyFile, posix, writeJson } from "./util.mjs";
+import { commitOf, copyFile, posix, repoDirOf, writeJson } from "./util.mjs";
 
 const META = ["id", "name", "version", "summary", "kind", "tags", "compat", "requires", "suggests", "next", "shortFamily", "push"];
 
@@ -100,7 +100,7 @@ export function pack(dir, { demo = false, force = false, into = registryRoot() }
         docs,
         demo: demoState,
         preview: previews,
-        source: { path: root, commit: commitOf(root) },
+        source: { path: root, commit: commitOf(root), repoDir: repoDirOf(root) },
         origin,
         packedAt: new Date().toISOString(),
     });
