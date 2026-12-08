@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { setThemePref, useThemePref, type ThemePref } from "../lib/theme";
 import type { Profile } from "../lib/types";
 import { Avatar, Icon } from "./ui";
+import { ProfileEditor } from "./ProfileEditor";
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
     return (
@@ -14,7 +15,8 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
     );
 }
 
-export function TopBar({ me, newFeedback, onTour }: { me: Profile | null; newFeedback: number; onTour: () => void }) {
+export function TopBar({ me, newFeedback, onTour, onProfile }: { me: Profile | null; newFeedback: number; onTour: () => void; onProfile: (p: Profile) => void }) {
+    const [editing, setEditing] = useState(false);
     const [params] = useSearchParams();
     const [q, setQ] = useState(params.get("q") ?? "");
     const [help, setHelp] = useState(false);
@@ -62,7 +64,7 @@ export function TopBar({ me, newFeedback, onTour }: { me: Profile | null; newFee
                             {t("Every tool is a folder of files copied into the playable, tracked so updates keep your local fixes. Pick a tool, choose its parts, copy the command — or select several tools for one command or a ZIP. Claude Code reads each tool's integration guide by itself after install.")}
                         </div>
                         <div className="cmd"><span>git clone https://github.com/ka2nq1/tool-hub ~/projects/tool-hub && cd ~/projects/tool-hub && npm run link</span></div>
-                        <div className="row">
+                        <div className="row" style={{ flexWrap: "wrap" }}>
                             <Link className="btn btn-sm" to="/help" onClick={() => setHelp(false)}>{t("Help")}</Link>
                             <button className="btn btn-sm" onClick={() => { setHelp(false); onTour(); }}>{t("Take the tour")}</button>
                             <Link className="btn btn-sm" to="/publish" onClick={() => setHelp(false)}>{t("Add a tool")}</Link>
@@ -77,6 +79,7 @@ export function TopBar({ me, newFeedback, onTour }: { me: Profile | null; newFee
                 {menu && (
                     <div className="card menu" onMouseLeave={() => setMenu(false)}>
                         <div style={{ padding: "8px 10px" }}><div>{me?.name}</div><div className="caption">{me?.email}{me?.role === "admin" ? ` · ${t("admin")}` : ""}</div></div>
+                        <button onClick={() => { setMenu(false); setEditing(true); }}>{t("Edit profile")}</button>
                         <Link to="/mine" onClick={() => setMenu(false)}>{t("My tools")}</Link>
                         {me?.role === "admin" && <Link to="/admin/feedback" onClick={() => setMenu(false)}>{t("Feedback")}{newFeedback ? ` · ${t("{n} new", { n: newFeedback })}` : ""}</Link>}
                         <div className="menu-sep" />
@@ -93,6 +96,7 @@ export function TopBar({ me, newFeedback, onTour }: { me: Profile | null; newFee
                     </div>
                 )}
             </div>
+            {editing && me && <ProfileEditor me={me} onClose={() => setEditing(false)} onSaved={onProfile} />}
         </header>
     );
 }

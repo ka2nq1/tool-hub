@@ -295,6 +295,7 @@ const UK: Record<string, Entry> = {
     "No short description yet — the details are below.": "Короткого опису ще немає — подробиці нижче.",
 
     // Install settings
+    "Hotkey": "Гаряча клавіша",
     "Click, then press the key": "Клікни, потім натисни клавішу",
     "Press a key…": "Натисни клавішу…",
     "Default: {key}": "За замовчуванням: {key}",
@@ -395,4 +396,20 @@ const UK: Record<string, Entry> = {
     "The effect alone, with its default values. Load or save a preset to install with it.": "Лише ефект, зі значеннями за замовчуванням. Завантаж або збережи пресет, щоб встановити з ним.",
     "As a map effect (placed and tuned in the running game, B)": "Як ефект на карті (ставиться й тюниться в запущеній грі, B)",
     "Copy command": "Скопіювати команду",
+    "Edit profile": "Редагувати профіль",
+    "That is not a picture.": "Це не зображення.",
+    "The picture is over {n} MB.": "Зображення більше {n} МБ.",
+    "That picture could not be read.": "Не вдалося прочитати зображення.",
+    "Profile saved": "Профіль збережено",
+    "Upload photo": "Завантажити фото",
+    "Use the Google photo": "Взяти фото з Google",
+    "No photo": "Без фото",
+    "Drag the picture to frame it.": "Перетягни зображення, щоб скадрувати.",
+    "Or drop a picture here. Any size: it is cut to a square.": "Або перетягни зображення сюди. Будь-який розмір — обріжеться до квадрата.",
+    "Zoom": "Масштаб",
+    "Name": "Імʼя",
+    "Save": "Зберегти",
+    "Values the current version no longer has are ignored on install": "Значення, яких у поточній версії вже немає, під час встановлення пропускаються",
+    "tuned in {v}": "затюнено у {v}",
+    "Saving…": "Збереження…",
 };

@@ -220,7 +220,7 @@ export async function deleteTool(id: string) {
 // ─── Online VFX lab ─────────────────────────────────────────────────────────────
 
 export interface VfxPreset {
-    id: number; effect: string; name: string; config: Record<string, unknown>; public: boolean; version: string | null;
+    id: number; effect: string; name: string; config: Record<string, unknown>; public: boolean; version: string | null; thumb: string | null;
     author_id: string; created_at: string; updated_at: string;
     author: { name: string | null; avatar_url: string | null } | null;
 }
@@ -234,7 +234,7 @@ export async function fetchPreset(id: number): Promise<VfxPreset | null> {
 }
 
 /** Saves over the author's preset with the same effect and name. */
-export async function savePreset(p: { effect: string; name: string; config: unknown; public: boolean; version: string | null }): Promise<number> {
+export async function savePreset(p: { effect: string; name: string; config: unknown; public: boolean; version: string | null; thumb: string | null }): Promise<number> {
     const { data: { user } } = await supabase.auth.getUser();
     const row = must(await supabase.from("vfx_presets")
         .upsert({ ...p, author_id: user!.id, updated_at: new Date().toISOString() }, { onConflict: "effect,name,author_id" })
@@ -244,4 +244,51 @@ export async function savePreset(p: { effect: string; name: string; config: unkn
 
 export async function deletePreset(id: number) {
     must(await supabase.from("vfx_presets").delete().eq("id", id));
+}
+
+// ─── Profile ────────────────────────────────────────────────────────────────────
+
+const AVATARS = "avatars";
+
+/** A square 256px WebP of the picture's centre, so any photo works and stays small. */
+async function squareAvatar(file: File, crop: { x: number; y: number; zoom: number }): Promise<Blob> {
+    const img = await createImageBitmap(file);
+    const side = Math.min(img.width, img.height) / crop.zoom;
+    const sx = Math.max(0, Math.min(img.width - side, (img.width - side) * crop.x));
+    const sy = Math.max(0, Math.min(img.height - side, (img.height - side) * crop.y));
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    canvas.getContext("2d")!.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+    return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not encode the picture"))), "image/webp", 0.9));
+}
+
+/** Uploads a new avatar (removing the old ones) and returns its public URL. */
+export async function uploadAvatar(file: File, crop: { x: number; y: number; zoom: number }): Promise<string> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const blob = await squareAvatar(file, crop);
+    const path = `${user!.id}/${Date.now()}.webp`;
+    const { error } = await supabase.storage.from(AVATARS).upload(path, blob, { contentType: "image/webp" });
+    if (error) throw new Error(error.message);
+    await removeOldAvatars(path);
+    return supabase.storage.from(AVATARS).getPublicUrl(path).data.publicUrl;
+}
+
+/** Everything in the user's avatar folder except `keep`. */
+export async function removeOldAvatars(keep: string | null = null) {
+    const { data: { user } } = await supabase.auth.getUser();
+    const { data } = await supabase.storage.from(AVATARS).list(user!.id, { limit: 100 });
+    const old = (data ?? []).map((f) => `${user!.id}/${f.name}`).filter((p) => p !== keep);
+    if (old.length) await supabase.storage.from(AVATARS).remove(old);
+}
+
+/** The picture from the Google account, if there is one. */
+export async function googleAvatar(): Promise<string | null> {
+    const { data: { user } } = await supabase.auth.getUser();
+    const meta = user?.user_metadata ?? {};
+    return (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
+}
+
+export async function updateProfile(patch: { name?: string | null; avatar_url?: string | null }): Promise<Profile> {
+    const { data: { user } } = await supabase.auth.getUser();
+    return must(await supabase.from("profiles").update(patch).eq("id", user!.id).select("*").single()) as Profile;
 }

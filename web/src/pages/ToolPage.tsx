@@ -162,8 +162,10 @@ function Install({ tool, versions, version, setVersion, current }: { tool: Tool;
         <div className="card install">
             <b>{t("Install")}</b>
             {Object.entries(m.settings ?? {}).map(([name, s]) => (
-                <div key={name} className="setting">
-                    <div className="grow caption" style={{ color: "var(--text)" }} data-tip={s.type === "key" ? t("Pick before installing; the playable keeps it in its own file and can change it later.") : undefined}>{tr?.settings?.[name] || s.label}</div>
+                <div key={name} className="setting" style={s.type === "key" ? { flexDirection: "column", alignItems: "flex-start", gap: 8 } : undefined}>
+                    <div className="grow caption" style={{ color: "var(--text)" }} data-tip={s.type === "key" ? t("Pick before installing; the playable keeps it in its own file and can change it later.") : undefined}>
+                        {s.type === "key" && <b>{t("Hotkey")} — </b>}{tr?.settings?.[name] || s.label}
+                    </div>
                     {s.type === "key"
                         ? <KeyPicker value={settings[name] ?? s.default} fallback={s.default} onChange={(v) => setSettings({ ...settings, [name]: v })} />
                         : <input className="input" style={{ width: 140 }} value={settings[name] ?? s.default} onChange={(e) => setSettings({ ...settings, [name]: e.target.value })} />}

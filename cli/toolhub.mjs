@@ -20,6 +20,8 @@
  *   toolhub add --pack <pack-id>             a set picked in the catalog
  *     --set [<id>.]<setting>=<value>          a tool's install setting, e.g. --set path-editor.hotkey=KeyB
  *     --preset <n>                            a preset from the online VFX lab: its effect + the tuned JSON
+ *   toolhub presets <effect> [--json]         the team's VFX presets for an effect
+ *   toolhub presets save <effect> <name> [--private] < config.json   save (over) your preset
  *   toolhub status [--all]
  *   toolhub update [id…]
  *   toolhub push <file…> [--source <dir>]    a fix made here → the tool's source folder
@@ -39,6 +41,7 @@ import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, wr
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { check, pack } from "./lib/pack.mjs";
+import { cmdPresets, cmdPresetSave, PRESET_TOOL } from "./lib/presets.mjs";
 import { cmdAdd, cmdAdopt, cmdDiverge, cmdPush, cmdRemove, cmdResolve, cmdStatus, cmdUpdate, openProject } from "./lib/project.mjs";
 import { isRemote, login, logout, rest as hubRest, session } from "./lib/hub.mjs";
 import { preview } from "./lib/preview.mjs";
@@ -134,6 +137,10 @@ async function cmdInfo(specText) {
     if (m.shortFamily) console.log(`\nshort names: "${m.shortFamily}/x" can be written "x" — toolhub add ${m.id}=lab,x,y`);
 }
 
+/** The project's installed version of a tool, if any (no error outside a project). */
+function installedVersion(id) {
+    try { return JSON.parse(readFileSync(resolve(flags.get("--project") ?? ".", ".toolhub.json"), "utf8")).tools?.[id]?.version ?? null; } catch { return null; }
+}
 const project = () => openProject(resolve(flags.get("--project") ?? "."), dryRun);
 
 async function packSpecs(specs) {
@@ -160,6 +167,10 @@ try {
         case "search": await cmdList(rest); break;
         case "info": await cmdInfo(rest[0]); break;
         case "add": await cmdAdd(project(), await packSpecs(rest), { settings: flags.get("--set") ?? [], presets: flags.get("--preset") ?? [] }); break;
+        case "presets":
+            if (rest[0] === "save") await cmdPresetSave(rest[1], rest.slice(2).join(" "), { isPrivate: flags.has("--private"), version: installedVersion(PRESET_TOOL) });
+            else await cmdPresets(rest[0], { json: flags.has("--json") });
+            break;
         case "status": await cmdStatus(project(), flags.has("--all")); break;
         case "update": await cmdUpdate(project(), rest); break;
         case "push": await cmdPush(project(), rest, { source: flags.get("--source") }); break;

@@ -54,7 +54,7 @@ export function App() {
 
     return (
         <BrowserRouter>
-            <TopBar me={me} newFeedback={newFeedback} onTour={() => setTour("on")} />
+            <TopBar me={me} newFeedback={newFeedback} onTour={() => setTour("on")} onProfile={setMe} />
             <Routes>
                 <Route path="/" element={<Catalog me={me} />} />
                 <Route path="/mine" element={<Catalog me={me} mine />} />

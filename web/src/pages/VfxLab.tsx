@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { deletePreset, fetchPreset, fetchPresets, fetchTool, fetchVersions, savePreset, type VfxPreset } from "../lib/data";
 import { ago } from "../lib/format";
 import { t } from "../lib/i18n";
+import { versionI18n } from "../lib/localize";
 import { installCommand, installPrompt } from "../lib/prompt";
 import { copy, toast, toastError } from "../lib/store";
 import type { Manifest, Profile } from "../lib/types";
@@ -18,7 +19,8 @@ const TOOL = "vfx-lab";
 interface LabEffect { id: string; label: string; hint: string; group: string }
 type Msg = { source: "vfx-lab"; type: "ready"; effects: LabEffect[]; effect: string }
     | { source: "vfx-lab"; type: "effect"; effect: string }
-    | { source: "vfx-lab"; type: "config"; effect: string; config: Record<string, unknown> | null; request: number };
+    | { source: "vfx-lab"; type: "config"; effect: string; config: Record<string, unknown> | null; thumb?: string | null; request: number };
+type Snapshot = { config: Record<string, unknown> | null; thumb: string | null };
 
 export function VfxLab({ me }: { me: Profile }) {
     const [params, setParams] = useSearchParams();
@@ -33,7 +35,7 @@ export function VfxLab({ me }: { me: Profile }) {
     const [asMap, setAsMap] = useState(false);
     const [busy, setBusy] = useState(false);
     const frame = useRef<HTMLIFrameElement>(null);
-    const pending = useRef(new Map<number, (config: Record<string, unknown> | null) => void>());
+    const pending = useRef(new Map<number, (snap: Snapshot) => void>());
     const nextRequest = useRef(1);
     const initial = useRef({ effect: params.get("effect"), preset: Number(params.get("preset")) || null });
 
@@ -54,10 +56,10 @@ export function VfxLab({ me }: { me: Profile }) {
         if (origin) frame.current?.contentWindow?.postMessage({ source: "toolhub", ...msg }, origin);
     }, [origin]);
 
-    const getConfig = useCallback(() => new Promise<Record<string, unknown> | null>((resolve, reject) => {
+    const getConfig = useCallback((thumb = false) => new Promise<Snapshot>((resolve, reject) => {
         const request = nextRequest.current++;
         pending.current.set(request, resolve);
-        post({ type: "get", request });
+        post({ type: "get", request, thumb });
         setTimeout(() => { if (pending.current.delete(request)) reject(new Error(t("The lab did not answer — reload the page."))); }, 3000);
     }), [post]);
 
@@ -84,7 +86,7 @@ export function VfxLab({ me }: { me: Profile }) {
             } else if (msg.type === "effect") {
                 setEffect(msg.effect);
             } else if (msg.type === "config") {
-                pending.current.get(msg.request)?.(msg.config);
+                pending.current.get(msg.request)?.({ config: msg.config, thumb: msg.thumb ?? null });
                 pending.current.delete(msg.request);
             }
         };
@@ -105,9 +107,9 @@ export function VfxLab({ me }: { me: Profile }) {
         if (!trimmed) return;
         setBusy(true);
         try {
-            const config = await getConfig();
+            const { config, thumb } = await getConfig(true);
             if (!config) throw new Error(t("This effect has no config to save."));
-            const id = await savePreset({ effect, name: trimmed, config, public: shared, version: manifest?.version ?? null });
+            const id = await savePreset({ effect, name: trimmed, config, thumb, public: shared, version: manifest?.version ?? null });
             const p = await fetchPreset(id);
             setActive(p);
             reloadPresets(effect);
@@ -117,7 +119,7 @@ export function VfxLab({ me }: { me: Profile }) {
 
     const download = async () => {
         try {
-            const config = await getConfig();
+            const { config } = await getConfig();
             if (!config) return;
             const a = document.createElement("a");
             a.href = URL.createObjectURL(new Blob([`${JSON.stringify(config, null, 4)}\n`], { type: "application/json" }));
@@ -141,6 +143,11 @@ export function VfxLab({ me }: { me: Profile }) {
     const hasMap = !!manifest?.modules[`map/${effect}`];
     const spec = `${TOOL}=${asMap && hasMap ? "map" : "effect"}/${effect}`;
     const presetIds = active ? [active.id] : [];
+    // Effect names in the UI language: the manifest's texts for `effect/<id>` ("Name — what it is").
+    const tr = versionI18n(manifest ?? undefined);
+    const labelOf = (e: LabEffect) => tr?.modules?.[`effect/${e.id}`]?.split(" — ")[0] || e.label;
+    const hintOf = (e: LabEffect) => tr?.modules?.[`effect/${e.id}`]?.split(" — ").slice(1).join(" — ") || e.hint;
+    const groupOf = (g: string) => tr?.groups?.[g] || g;
     const current = effects.find((e) => e.id === effect);
     const mine = (p: VfxPreset) => p.author_id === me.id;
 
@@ -161,12 +168,12 @@ export function VfxLab({ me }: { me: Profile }) {
                     <div className="caption">{t("Pick an effect and tune it with the lab's panel. Save the values as a preset, then install the effect alone with them.")}</div>
                     <select className="input" value={effect} onChange={(e) => loadInLab(e.target.value, null)}>
                         {[...new Set(effects.map((e) => e.group))].map((g) => (
-                            <optgroup key={g} label={g}>
-                                {effects.filter((e) => e.group === g).map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                            <optgroup key={g} label={groupOf(g)}>
+                                {effects.filter((e) => e.group === g).map((e) => <option key={e.id} value={e.id}>{labelOf(e)}</option>)}
                             </optgroup>
                         ))}
                     </select>
-                    {current && <div className="caption">{current.hint}</div>}
+                    {current && <div className="caption">{hintOf(current)}</div>}
                     <div className="row">
                         <button className="btn btn-sm" onClick={() => loadInLab(effect, null)} data-tip={t("Back to the effect's own values")}>{t("Defaults")}</button>
                         <button className="btn btn-sm" onClick={download} data-tip={t("The current values as the effect's JSON config")}>{Icon.download} JSON</button>
@@ -187,14 +194,18 @@ export function VfxLab({ me }: { me: Profile }) {
                 </div>
 
                 <div className="card lab-box">
-                    <b>{t("Presets")}{current ? ` · ${current.label}` : ""}</b>
+                    <b>{t("Presets")}{current ? ` · ${labelOf(current)}` : ""}</b>
                     {presets.length === 0 && <div className="caption">{t("No presets for this effect yet.")}</div>}
                     <div className="lab-presets">
                         {presets.map((p) => (
                             <div key={p.id} className={`lab-preset${active?.id === p.id ? " active" : ""}`}>
                                 <button className="lab-preset-main" onClick={() => loadInLab(p.effect, p)}>
-                                    <span className="lab-preset-name">{p.name}{!p.public && <span className="caption"> · {t("private")}</span>}</span>
-                                    <span className="caption row" style={{ gap: 6 }}><Avatar name={p.author?.name} url={p.author?.avatar_url} />{p.author?.name ?? "—"} · #{p.id} · {ago(p.updated_at)}</span>
+                                    {p.thumb ? <img className="lab-thumb" src={p.thumb} alt="" /> : <span className="lab-thumb" />}
+                                    <span className="lab-preset-text">
+                                        <span className="lab-preset-name">{p.name}{!p.public && <span className="caption"> · {t("private")}</span>}</span>
+                                        <span className="caption row" style={{ gap: 6 }}><Avatar name={p.author?.name} url={p.author?.avatar_url} />{p.author?.name ?? "—"} · #{p.id} · {ago(p.updated_at)}</span>
+                                        {p.version && manifest && p.version !== manifest.version && <span className="caption" data-tip={t("Values the current version no longer has are ignored on install")}>{t("tuned in {v}", { v: p.version })}</span>}
+                                    </span>
                                 </button>
                                 <button className="btn btn-ghost btn-sm" onClick={() => shareLink(p)} data-tip={t("Copy a link to this preset")}>🔗</button>
                                 {(mine(p) || me.role === "admin") && <button className="btn btn-ghost btn-sm" onClick={() => remove(p)} data-tip={t("Delete")}>✕</button>}
