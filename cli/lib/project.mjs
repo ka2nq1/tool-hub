@@ -17,7 +17,8 @@
  */
 
 import { existsSync, rmSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { basename, dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize, resolve } from "node:path";
+import { homedir } from "node:os";
 import { BASE } from "./manifest.mjs";
 import { isRemote, rest } from "./hub.mjs";
 import { expandModuleNames, loadPackage } from "./registry.mjs";
@@ -291,7 +292,24 @@ async function trackedEntry(project, path) {
  * as it was, so the file reads `local` until the author packs a version that contains the fix —
  * then `update` sees it as in-sync. Updating the base here would make `update` undo the fix.
  */
-export async function cmdPush(project, paths) {
+/**
+ * The tool's folder on this machine: --source, the path it was published from, or the same repo
+ * checked out as ~/projects/<repo> (a colleague's clone of playable-kit).
+ */
+function findSource(m, given) {
+    const candidates = [];
+    if (given) candidates.push(resolve(given));
+    candidates.push(m.source.path);
+    if (m.source.repoDir !== undefined && m.source.repoDir !== null) {
+        const repoRoot = m.source.repoDir ? m.source.path.slice(0, -m.source.repoDir.length - 1) : m.source.path;
+        candidates.push(join(homedir(), "projects", basename(repoRoot), m.source.repoDir));
+    }
+    const hit = candidates.find((dir) => existsSync(join(dir, "toolhub.json")));
+    if (!hit) throw new Error(`the source of ${m.id} is not on this machine (looked in ${candidates.join(", ")}) — clone it and pass --source <its folder>`);
+    return hit;
+}
+
+export async function cmdPush(project, paths, { source } = {}) {
     for (const path of paths) {
         const { file, pkg } = await trackedEntry(project, path);
         const m = pkg.manifest;
@@ -299,12 +317,12 @@ export async function cmdPush(project, paths) {
         if (file.divergent) throw new Error(`${path} is marked divergent: ${file.divergent}`);
         const state = stateOf(project, path, file, pkg);
         if (state !== "local") throw new Error(`${path} is ${state}; only a change made only here can be pushed`);
-        const target = join(m.source.path, m.origin[path]);
-        if (!existsSync(m.source.path)) throw new Error(`the source of ${m.id} (${m.source.path}) is not on this machine`);
+        const sourceDir = findSource(m, source);
+        const target = join(sourceDir, m.origin[path]);
         if (!project.dryRun) copyFile(join(project.dir, path), target);
         console.log(`pushed ${path} → ${target}`);
     }
-    console.log("Commit it in the tool's repo, bump its version and toolhub pack — then toolhub update here.");
+    console.log("Next, in the tool's folder: a CHANGELOG line, bump \"version\" in toolhub.json, toolhub publish, commit. Then toolhub update here.");
 }
 
 export async function cmdResolve(project, paths) {

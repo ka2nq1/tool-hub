@@ -20,7 +20,7 @@
  *   toolhub add --pack <pack-id>             a set picked in the catalog
  *   toolhub status [--all]
  *   toolhub update [id…]
- *   toolhub push <file…>                     a fix made here → the tool's source
+ *   toolhub push <file…> [--source <dir>]    a fix made here → the tool's source folder
  *   toolhub resolve <file…>                  after merging a conflict by hand
  *   toolhub diverge <file> <reason…> | undiverge <file>
  *   toolhub remove <id>
@@ -52,7 +52,7 @@ const args = [];
 for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) args.push(a);
-    else if (["--project", "--dir", "--pack"].includes(a)) flags.set(a, argv[++i]);
+    else if (["--project", "--dir", "--pack", "--source"].includes(a)) flags.set(a, argv[++i]);
     else flags.set(a, true);
 }
 const dryRun = flags.has("--dry-run");
@@ -159,7 +159,7 @@ try {
         case "add": await cmdAdd(project(), await packSpecs(rest)); break;
         case "status": await cmdStatus(project(), flags.has("--all")); break;
         case "update": await cmdUpdate(project(), rest); break;
-        case "push": await cmdPush(project(), rest); break;
+        case "push": await cmdPush(project(), rest, { source: flags.get("--source") }); break;
         case "resolve": await cmdResolve(project(), rest); break;
         case "diverge": cmdDiverge(project(), rest[0], rest.slice(1).join(" "), true); break;
         case "undiverge": cmdDiverge(project(), rest[0], "", false); break;
